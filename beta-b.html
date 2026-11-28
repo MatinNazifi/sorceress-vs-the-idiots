@@ -3701,31 +3701,33 @@ window.ArenaArt6 = (function () {
   }
   /* RIPPLES at the foot of every bridge post that stands in the water (Matin 11-28: the swamp clips have rings at their pillars, our two bridges had none). Two thin pale arcs per post expand and fade, looping, each post on its own phase. Code effect (no clip exists for it). */
   var rippleOff = /[?&]ripples=0/.test(location.search);
-  function rippleArc(ctx, X, Y, rx, ry, a0, a1, wMax) {   /* a painted stroke: thick in the middle, tapering to nothing at both ends (like the strokes in the swamp art) */
-    var n = 14, s, u0, u1;
-    for (s = 0; s < n; s++) {
-      u0 = s / n; u1 = (s + 1) / n; ctx.lineWidth = Math.max(0.5, wMax * Math.pow(Math.sin(Math.PI * (u0 + u1) / 2), 0.8));
-      ctx.beginPath(); ctx.ellipse(X, Y, rx, ry, 0, a0 + (a1 - a0) * u0, a0 + (a1 - a0) * u1 + 0.03); ctx.stroke();
+  /* RIPPLE TEXTURE (Matin 11-28: the swamp art's waves are ONE broad soft glowing crescent, not several thin crisp arcs): a tapered crescent is drawn once, blurred, and then scaled per ring. */
+  var rippleT = null;
+  function rippleTex() {
+    if (rippleT) return rippleT;
+    var W = 512, H = 256, rx = 226, ry = 96, cx = 256, cy = 100, A = document.createElement('canvas'), T = document.createElement('canvas'), a = A.getContext('2d'), t = T.getContext('2d'), n = 40, k;
+    A.width = T.width = W; A.height = T.height = H; a.lineCap = 'round'; a.strokeStyle = 'rgba(232,247,246,1)';
+    for (k = 0; k < n; k++) {   /* front crescent, 0.04 pi .. 0.96 pi, thick in the middle, tapering to nothing */
+      var u0 = k / n, u1 = (k + 1) / n; a.lineWidth = Math.max(1, 30 * Math.pow(Math.sin(Math.PI * (u0 + u1) / 2), 0.9));
+      a.beginPath(); a.ellipse(cx, cy, rx, ry, 0, Math.PI * (0.04 + 0.92 * u0), Math.PI * (0.04 + 0.92 * u1) + 0.02); a.stroke();
     }
+    var blur = ('filter' in t);
+    if (blur) { t.filter = 'blur(9px)'; t.drawImage(A, 0, 0); t.filter = 'blur(3px)'; t.globalAlpha = 0.55; t.drawImage(A, 0, 0); t.filter = 'none'; t.globalAlpha = 1; } else { t.globalAlpha = 0.8; t.drawImage(A, 0, 0); t.globalAlpha = 1; }
+    rippleT = { c: T, cx: cx, cy: cy, rx: rx }; return rippleT;
   }
   function drawRipples(ctx, v, ax, ay, t) {
-    var k = data.k, sc = v.z / (k * fit.s), key, e, i, p, X, Y, r, ph, rad, a, pass;
-    ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'round';
+    var k = data.k, sc = v.z / (k * fit.s), key, e, i, p, X, Y, r, ph, rad, a, tx = rippleTex(), f;
+    ctx.save(); ctx.globalCompositeOperation = 'source-over';
     for (key in feet) {
       e = feet[key]; if (!e.posts || cur[e.l.module] !== e.l.state) continue;
       for (i = 0; i < e.posts.length; i++) {
         p = e.posts[i]; if (!p.water) continue;
         X = v.W * 0.5 + v.z * (((p.x / k) - fit.tx) / fit.s - ax); Y = v.H * 0.5 + v.z * (((p.y / k) - fit.ty) / fit.s - ay);
-        if (X < -160 || X > v.W + 160 || Y < -160 || Y > v.H + 160) continue;
-        for (r = 0; r < 3; r++) {
-          ph = (t * 0.26 + p.ph + r / 3) % 1; rad = (14 + 56 * ph) * sc; a = Math.sin(Math.PI * Math.min(1, ph * 1.1)) * 0.78;
-          if (a < 0.02) continue;
-          for (pass = 0; pass < 3; pass++) {   /* the swamp art's waves are WIDE SOFT streaks (about 7 level px wide, blurred edges, pale teal-white, tapered): three widths stacked = a soft edge without a blur filter */
-            ctx.strokeStyle = 'rgba(' + (pass === 2 ? '226,246,242' : pass === 1 ? '190,232,228' : '150,214,212') + ',' + (a * (pass === 2 ? 0.34 : pass === 1 ? 0.22 : 0.13)).toFixed(3) + ')';
-            var wm = (pass === 2 ? 3.4 : pass === 1 ? 6.6 : 11) * sc * (0.6 + 0.4 * (1 - ph));
-            rippleArc(ctx, X, Y, rad, rad * 0.42, 0.02 * Math.PI + p.ph, 0.92 * Math.PI + p.ph, wm);               /* front arc, the longest and widest */
-            rippleArc(ctx, X, Y, rad * 1.05, rad * 0.44, 1.02 * Math.PI + p.ph, 1.62 * Math.PI + p.ph, wm * 0.8);  /* back piece */
-          }
+        if (X < -200 || X > v.W + 200 || Y < -200 || Y > v.H + 200) continue;
+        for (r = 0; r < 2; r++) {
+          ph = (t * 0.2 + p.ph + r * 0.5) % 1; rad = (18 + 52 * ph) * sc; a = Math.sin(Math.PI * Math.min(1, ph * 1.1)) * 0.62; if (a < 0.02) continue; f = rad / tx.rx;
+          ctx.globalAlpha = a; ctx.save(); ctx.translate(X, Y); ctx.scale(f, f); ctx.drawImage(tx.c, -tx.cx, -tx.cy); ctx.restore();                  /* front crescent */
+          ctx.globalAlpha = a * 0.5; ctx.save(); ctx.translate(X, Y); ctx.scale(f * 1.06, -f * 1.06); ctx.drawImage(tx.c, -tx.cx, -tx.cy); ctx.restore();   /* back crescent, mirrored, fainter */
         }
       }
     }
@@ -12106,7 +12108,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1128-2253';
+    const BUILD_ID = '1128-2258';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
