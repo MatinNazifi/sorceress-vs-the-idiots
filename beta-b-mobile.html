@@ -3598,7 +3598,7 @@ window.ArenaArt6 = (function () {
   }
   function img(file) { var im = imgs[file]; if (!im) { im = imgs[file] = new Image(); im.src = base + file + (file.indexOf('crypt_over') === 0 ? '?v=6' : '?v=4'); } return im; }
   // ULTRA TILES (4K): each layer is cut into 1024 px tiles at 4x (build_art6_ultra.py); only the tiles on screen are fetched/decoded (LRU, max TILE_CAP). While a tile is missing the 2x/standard image fills in.
-  var ultra = null, tiles = {}, tileQ = [], tileBusy = 0, tileTick = 0, TILE_CAP = 190, PRE = 420, promoteQ = [], promoteTick = 0, frameId = 0, ultraOn = true, lastFt = 0, ftEma = 16, slowMs = 0;
+  var ultra = null, tiles = {}, tileQ = [], tileBusy = 0, tileTick = 0, TILE_CAP = 190, PRE = 420, promoteQ = [], promoteTick = 0, frameId = 0, ultraOn = true, lastFt = 0, ftEma = 16, slowMs = 0, ftRing = new Array(120).fill(16), ftI = 0, ftMed = 16;
   function loadUltra() {
     ultraT0 = nowS();
     fetch('sprites/arena/v6u/art6u.json?v=1').then(function (r) { return r.json(); }).then(function (u) { ultra = u; }).catch(function () { ultra = null; });
@@ -3687,20 +3687,20 @@ window.ArenaArt6 = (function () {
       for (k = 1; k <= L.nc; k++) if (cnt[k] >= 25) ids.push(k);
       pieces[l.file] = { w: w, h: h, lab: L.lab, ids: ids };
       ids.forEach(function (k) {
-        var sb = new Array(n).fill(-1), th = new Array(n).fill(0), px, py, j, run, post = [], cl = [], ct = new Array(n).fill(-1), u;
+        var sb = new Array(n).fill(-1), th = new Array(n).fill(0), px, py, j, run, post = [], cl = [], ct = new Array(n).fill(-1), u; var rp = [];
         for (px = 0; px < w; px++) { run = 0; j = (px / SW) | 0; for (py = 0; py < h; py++) { if (L.lab[py * w + px] === k) { run++; if (run > th[j]) th[j] = run; if (py > sb[j]) sb[j] = py; } else run = 0; } }
         for (j = 0; j < n; j++) if (sb[j] >= 0 && th[j] >= 28) { if (post.length && post[post.length - 1] === j - 1) cl[cl.length - 1].push(j); else cl.push([j]); post.push(j); }
         cl.forEach(function (g) {   // one post: its foot = its lowest pixel; contact = foot, or DECK higher when it stands in the water
           var foot = 0, cx = l.x + ((g[0] + g[g.length - 1] + 1) / 2) * SW, deck = false, o; g.forEach(function (jj) { if (sb[jj] > foot) foot = sb[jj]; });
           for (o = 3; o <= 15 && !deck; o += 6) deck = baseSolid(b, cx, l.y + foot + o);
-          g.forEach(function (jj) { ct[jj] = foot - (deck ? 0 : DECK); });
+          g.forEach(function (jj) { ct[jj] = foot - (deck ? 0 : DECK); }); rp.push({ x: cx, y: l.y + foot - 3, water: !deck, ph: (cx * 0.0137) % 1 });
         });
         for (j = 0; j < n; j++) {
           if (sb[j] < 0 || (ct[j] >= 0 && th[j] >= 28)) continue;
           var pl = -1, pr = -1; for (u = j - 1; u >= 0; u--) if (th[u] >= 28 && sb[u] >= 0) { pl = u; break; } for (u = j + 1; u < n; u++) if (th[u] >= 28 && sb[u] >= 0) { pr = u; break; }
           if (pl >= 0 && pr >= 0) ct[j] = ct[pl] + (ct[pr] - ct[pl]) * (j - pl) / (pr - pl); else if (pl >= 0) ct[j] = ct[pl]; else if (pr >= 0) ct[j] = ct[pr]; else ct[j] = sb[j];
         }
-        feet[l.file + '#' + k] = { n: n, ct: ct, w: w, h: h, l: l, k: k, cv: null, r: 1 };
+        feet[l.file + '#' + k] = { n: n, ct: ct, w: w, h: h, l: l, k: k, cv: null, r: 1, posts: rp };
       });
     });
     buildCanvases();
@@ -3780,6 +3780,26 @@ window.ArenaArt6 = (function () {
     c.drawImage(s.v, (bl.x + s.rx - e.l.x) * e.r, (bl.y + s.ry - e.l.y) * e.r, s.rw * e.r, s.rh * e.r);
     c.globalCompositeOperation = 'destination-in'; c.drawImage(e.mk, 0, 0); c.globalCompositeOperation = 'source-over';
   }
+  /* RIPPLES at the foot of every bridge post that stands in the water (Matin 11-28: the swamp clips have rings at their pillars, our two bridges had none). Two thin pale arcs per post expand and fade, looping, each post on its own phase. Code effect (no clip exists for it). */
+  var rippleOff = /[?&]ripples=0/.test(location.search);
+  function drawRipples(ctx, v, ax, ay, t) {
+    var k = data.k, sc = v.z / (k * fit.s), key, e, i, p, X, Y, r, ph, rad, a, w = Math.max(1.2, 1.1 * sc);
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = w;
+    for (key in feet) {
+      e = feet[key]; if (!e.posts || cur[e.l.module] !== e.l.state) continue;
+      for (i = 0; i < e.posts.length; i++) {
+        p = e.posts[i]; if (!p.water) continue;
+        X = v.W * 0.5 + v.z * (((p.x / k) - fit.tx) / fit.s - ax); Y = v.H * 0.5 + v.z * (((p.y / k) - fit.ty) / fit.s - ay);
+        if (X < -120 || X > v.W + 120 || Y < -120 || Y > v.H + 120) continue;
+        for (r = 0; r < 2; r++) {
+          ph = (t * 0.32 + p.ph + r * 0.5) % 1; rad = (16 + 46 * ph) * sc; a = Math.sin(Math.PI * Math.min(1, ph * 1.15)) * 0.62;
+          ctx.strokeStyle = 'rgba(214,238,240,' + a.toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(X, Y, rad, rad * 0.4, 0, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(X, Y, rad, rad * 0.4, 0, 1.18 * Math.PI, 1.62 * Math.PI); ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
   function drawBand(ctx, v, idx) {
     var runs = bands[idx], a = viewAxAy(v), r, run, e, b, cy;
     if (idx === 'cw') {   /* phase 2: a COPY of the front + right wall drawn over the hero. While the gates are open the three gate arches are left out of the copy (she walks through them, so they stay in the normal layer under her) */
@@ -3811,7 +3831,7 @@ window.ArenaArt6 = (function () {
   }
   function drawPass(ctx, v, front) {
     if (!ok) return; tick();
-    frameId++; var fn = performance.now(); if (lastFt) { var fd = Math.min(fn - lastFt, 100); ftEma += (fd - ftEma) * 0.05; slowMs = (ultraOn && ultra && ftEma > 22 && nowS() - ultraT0 > 25) ? slowMs + fd : 0; if (slowMs > 2000) { ultraOn = false; tiles = {}; tileQ = []; } } lastFt = fn;   /* self-protection: 3 s below ~33 fps on the 4x art = fall back to the 2x art for the rest of the run */
+    frameId++; var fn = performance.now(); if (lastFt) { var fd = Math.min(fn - lastFt, 100); ftRing[ftI++ % 120] = fd; if (ftI % 20 === 0) { ftMed = ftRing.slice().sort(function (x, y) { return x - y; })[60]; } ftEma = ftMed;   /* Matin 11-28 (fps trace): the guard used a running average, so a few 100-500 ms GC spikes (heap 35 -> 110 MB in effect bursts) looked like a slow PC and threw away the 4x tiles (tiles 0 at 520 s), the waves and the clip quality. The MEDIAN of the last 120 frames ignores spikes and still catches a PC that is really slow. */ slowMs = (ultraOn && ultra && ftEma > 22 && nowS() - ultraT0 > 25) ? slowMs + fd : 0; if (slowMs > 2000) { ultraOn = false; tiles = {}; tileQ = []; } } lastFt = fn;   /* self-protection: 3 s below ~33 fps on the 4x art = fall back to the 2x art for the rest of the run */
     var cosY = Math.cos(v.yaw), sinY = Math.sin(v.yaw), ax = cosY * v.cx - sinY * v.cy, ay = v.tilt * (sinY * v.cx + cosY * v.cy), L = data.layers, t = nowS();
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     fxV = v; fxAx = ax; fxAy = ay; fxOn = !front && typeof ArenaFx6 !== 'undefined' && ArenaFx6.ready();
@@ -3830,6 +3850,7 @@ window.ArenaArt6 = (function () {
       if (fxOn && !(typeof ArenaClips !== 'undefined' && ArenaClips.covers(l))) ArenaFx6.afterLayer(ctx, v, l, p, fxPlace);   /* where a real Flow video already moves this layer (05f) the procedural lava / water effect is skipped */   // moving water + pulsing lava (05e), drawn right on top of the layer it belongs to
       if (!front && typeof ArenaClips !== 'undefined') ArenaClips.draw(ctx, l, p, fxPlace, t, prev[m], t0[m]);   // Omni world clips (05f): the animated island / bridge / pit art on top of the same layer
     }
+    if (!front && !rippleOff) { try { drawRipples(ctx, v, ax, ay, t); } catch (err) { rippleOff = true; if (window.console) console.warn('ripples off:', err); } }   /* a code effect must never break the frame */
   }
   /* ArenaFx6 hook (2026-11-27): converts a level-canvas rectangle to screen px with the SAME formula as drawLayer; the frame's view is stored by drawPass */
   var fxV = null, fxAx = 0, fxAy = 0, fxOn = false, fxR = { X: 0, Y: 0, sw: 0, sh: 0 }, fxSlow = 0;
@@ -4173,7 +4194,7 @@ window.ArenaClips = (function () {
   function vidFor(k, tr, warp) {
     var id = (tr ? 'tr:' : warp ? 'w:' : '') + k, e = vids[id], m = tr ? trm && trm[k] : warp ? wm && wm[k] : meta && meta[k]; if (e) return e; if (!m) return null;
     var v = document.createElement('video'); v.muted = true; v.loop = !!m.loop && !tr; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.style.cssText = 'width:64px;height:64px';
-    v.src = root + (tr ? 'video/' + m.tiers[tier] + '?v=2' : warp ? 'warp/' + m.tiers[tier] + '?v=4' : 'motion/' + m.tiers[tier] + '?v=4'); host.appendChild(v); perf.loads++;
+    v.src = root + (tr ? 'video/' + m.tiers[tier] + '?v=2' : warp ? 'warp/' + m.tiers[tier] + '?v=4' : 'motion/' + m.tiers[tier] + '?v=5'); host.appendChild(v); perf.loads++;
     e = vids[id] = { v: v, k: k, id: id, seen: nowS(), playing: false, tr: !!tr, warp: !!warp, drewAt: 0 }; return e;
   }
   function ready(e) { return e && e.v.readyState >= 2 && e.v.videoWidth > 0; }
@@ -4267,14 +4288,14 @@ window.ArenaClips = (function () {
   }
   (function guard(t) {
     requestAnimationFrame(guard); var d = lastT ? t - lastT : 0; lastT = t;
-    if (!GUARD || !ON || off || !meta || document.hidden || progress() < 1 || d < 150 || d > 1500 || nowS() - lastChange < 15) return;
+    if (!GUARD || !ON || off || !meta || document.hidden || progress() < 1 || d < 220 || d > 1500 || nowS() - lastChange < 15) return;
     hitches.push(t); while (hitches.length && t - hitches[0] > 20000) hitches.shift();
-    if (hitches.length >= 8) { hitches = []; stepDown(); }
+    if (hitches.length >= 14) {   /* Matin 11-28 (fps trace): GC spikes of 150-300 ms are in the main loop, not the videos: the clip tier only steps down after 14 spikes >= 220 ms in 20 s */ hitches = []; stepDown(); }
   })(0);
   function init(baseUrl) {
     root = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/'; t0 = nowS(); if (!ON) return;
     host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1'; document.body.appendChild(host);
-    fetch(root + 'motion/clips3.json?v=6').then(function (r) { return r.json(); }).then(function (m) {
+    fetch(root + 'motion/clips3.json?v=7').then(function (r) { return r.json(); }).then(function (m) {
       meta = m;
       var after = function () { for (var q in meta) { if (meta[q].env || meta[q].torch) continue; var w = wm && wm[q]; if (/\|healthy$/.test(q)) { p1.push(w ? 'w:' + q : q); vidFor(q, false, !!w); } else pre.push({ k: q, tr: false, warp: !!w }); } };
       if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=3').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
@@ -12420,7 +12441,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1128-2113';
+    const BUILD_ID = '1128-2201';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
