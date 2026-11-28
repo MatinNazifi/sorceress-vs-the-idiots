@@ -3438,11 +3438,11 @@ window.ArenaArt6 = (function () {
     if (m === 'main') { hubFallen++; setWant('main', hubFallen >= 2 ? 'collapsed' : 'damaged', LAND_FADE); } else setWant(m, 'collapsed', LAND_FADE);
   }
   function dropAll() { hubFallen = 9; ['left', 'main', 'right', 'front', 'bridge_left', 'bridge_right'].forEach(function (m) { setWant(m, 'collapsed', 0.6); }); }
-  function openCrypt() { if (!OPEN_ART_OK) return; setWant('crypt_floor_walls', 'open', GATE_FADE); setWant('crypt_over', 'open', GATE_FADE); setWant('crypt_wall_front', 'open', GATE_FADE); if (ok) { buildFeet(); buildBands(); } /* the open wall art becomes a depth piece too */ }
+  function openCrypt() { if (!OPEN_ART_OK) return; if (typeof ArenaClips !== 'undefined' && ArenaClips.gatePre) ArenaClips.gatePre(); setWant('crypt_floor_walls', 'open', GATE_FADE); setWant('crypt_over', 'open', GATE_FADE); setWant('crypt_wall_front', 'open', GATE_FADE); if (ok) { buildFeet(); buildBands(); } /* the open wall art becomes a depth piece too */ }
   var CRYPT_SOLID = /[?&]ledge=1/.test(location.search), CRYPT_FLOOR_FROM_ART = !/[?&]cryptart=0/.test(location.search);   /* ?cryptart=1 = QA switch for the crypt-from-art collision while it is being rebuilt */
   var CRYPT_FLOOR_FROM_ART_OLD = false;   /* OFF (Matin 2026-11-26: the new crypt collision trapped him inside the crypt): the crypt floor / ledge collision from the art comes back only after it is tested with a real fight */
   var OPEN_ART_OK = true;   /* Matin 2026-11-26: the old 'open' crypt drawing was a different scale (arch and wall too big): the closed art stays until the open art is re-made FROM the closed one */
-  function closeCrypt() { setWant('crypt_floor_walls', 'closed', GATE_FADE); setWant('crypt_over', 'closed', GATE_FADE); setWant('crypt_wall_front', 'closed', GATE_FADE); if (ok) { buildFeet(); buildBands(); } } // after the great drop the gates shut again
+  function closeCrypt() { if (typeof ArenaClips !== 'undefined' && ArenaClips.gateClose) ArenaClips.gateClose(); setWant('crypt_floor_walls', 'closed', GATE_FADE); setWant('crypt_over', 'closed', GATE_FADE); setWant('crypt_wall_front', 'closed', GATE_FADE); if (ok) { buildFeet(); buildBands(); } } // after the great drop the gates shut again
   function hideBossDoor() { setWant('boss_door', 'hidden', 0.01); }
   // BOSS DOOR OPENS (Omni clip, 40 frames over 4 s: padlock drops, chains fall, doors swing in, golden light); the last frame stays. Falls back to hiding the door if the strip is not loaded.
   var door = { img: null, meta: null, t0: 0 };
@@ -4125,7 +4125,7 @@ window.ArenaClips = (function () {
     var big = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1); return big >= 3200 ? 't4' : big >= 2200 ? 't2' : 't1';
   }
   var tier = pickTier(), meta = null, wm = null, trm = null, root = '', host = null, vids = {}, p1 = [], pre = [], off = false, t0 = 0, frame = 0, nextPre = 0, lastChange = 0, hitches = [], lastT = 0;
-  var perf = { ms: 0, max: 0, n: 0, loads: 0, evict: 0 };
+  var perf = { ms: 0, max: 0, n: 0, loads: 0, evict: 0 }, gateT = 0, gatePreOn = false;
   function nowS() { return performance.now() / 1000; }
   function now30() { return nowS() - t0 > 15; }
   function vidFor(k, tr, warp) {
@@ -4139,7 +4139,7 @@ window.ArenaClips = (function () {
   function stop(e) { if (e.playing) { try { e.v.pause(); } catch (err) { /* gone */ } e.playing = false; } }
   function dispose(id) { var e = vids[id]; if (!e) return; try { e.v.pause(); e.v.removeAttribute('src'); e.v.load(); if (e.v.parentNode) e.v.parentNode.removeChild(e.v); } catch (err) { /* gone */ } delete vids[id]; }
   function sweep() {   // not drawn for 1.5 s = paused (no decode cost); not drawn for 25 s = the element is released
-    var n = nowS(); for (var id in vids) { var e = vids[id]; if (!e.pre && n - e.seen > 1.5) stop(e); if (!e.pre && n - e.seen > 25 && p1.indexOf(e.k) < 0) dispose(id); }
+    var n = nowS(); for (var id in vids) { var e = vids[id]; if (!e.pre && n - e.seen > 1.5) stop(e); if (!e.pre && n - e.seen > 25 && p1.indexOf(e.k) < 0 && !e.keep) dispose(id); }
   }
   // 0..1 for the start bar: the healthy videos (islands, bridges, pits) are buffered before the run starts. Gives up after 30 s.
   function progress() {
@@ -4194,9 +4194,22 @@ window.ArenaClips = (function () {
       for (var ek in meta) { mm = meta[ek]; if (!mm.env) continue; r = place(mm.rx, mm.ry, mm.rw, mm.rh); if (!r) continue; e = vidFor(ek); e.seen = now; e.pre = false; if (ready(e)) { startLoop(e, mm); if (mm.envfull) envFull(ctx, e, r, mm); else motion(ctx, e, r, 1); } }
       return;
     }
-    if (m === 'crypt_wall_front') {   // the blue torches of the crypt gates (one clip, drawn at the 3 doors) on top of the gate wall
-      mm = meta['torch|loop']; if (!mm || !mm.pos) return; e = null;
-      for (var pi = 0; pi < mm.pos.length; pi++) { r = place(mm.pos[pi][0], mm.pos[pi][1], mm.rw, mm.rh); if (!r) continue; if (!e) { e = vidFor('torch|loop'); e.seen = now; e.pre = false; if (!ready(e)) return; startLoop(e, mm); } motion(ctx, e, r, 1); }
+    if (m === 'crypt_wall_front') {   // the blue torches of the crypt gates (one clip, drawn at the 3 doors) on top of the gate wall + the gate-closing clip when the gates shut
+      mm = meta['torch|loop']; e = null;
+      if (mm && mm.pos) for (var pi = 0; pi < mm.pos.length; pi++) { r = place(mm.pos[pi][0], mm.pos[pi][1], mm.rw, mm.rh); if (!r) continue; if (!e) { e = vidFor('torch|loop'); e.seen = now; e.pre = false; if (!ready(e)) break; startLoop(e, mm); } motion(ctx, e, r, 1); }
+      var gm = meta['gate|tr'];
+      if (gm && gm.pos && (gateT || gatePreOn)) {   // Matin 11-28: the gate-closing clip (the doors swing shut) plays ONCE at the 3 doors when the gates close; it fades out over the closed art
+        var ge = vidFor('gate|tr'); ge.seen = now; ge.pre = false; ge.keep = true;
+        if (gateT) {
+          var gs = now - gateT;
+          if (gs > gm.dur + 1.2) { gateT = 0; ge.fired = false; try { ge.v.pause(); } catch (err) { /* gone */ } }
+          else if (ready(ge)) {
+            if (!ge.fired) { ge.fired = true; ge.v.loop = false; try { ge.v.currentTime = 0; } catch (err) { /* not seekable yet */ } var gp = ge.v.play(); if (gp && gp.catch) gp.catch(function () { /* blocked */ }); }
+            var ga = Math.min(1, gs / 0.25, (gm.dur + 1.0 - gs) / 0.9);
+            if (ga > 0) for (var gi = 0; gi < gm.pos.length; gi++) { r = place(gm.pos[gi][0], gm.pos[gi][1], gm.rw, gm.rh); if (r) { ctx.globalAlpha = ga; envFull(ctx, ge, r, gm); ctx.globalAlpha = 1; } }
+          }
+        }
+      }
       return;
     }
     var st = l.state === 'collapsed_all' ? 'collapsed' : l.state, k = m + '|' + st, wmm = wm && wm[k]; mm = wmm || meta[k]; if (!mm) return;
@@ -4232,14 +4245,14 @@ window.ArenaClips = (function () {
   function init(baseUrl) {
     root = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/'; t0 = nowS(); if (!ON) return;
     host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1'; document.body.appendChild(host);
-    fetch(root + 'motion/clips3.json?v=7').then(function (r) { return r.json(); }).then(function (m) {
+    fetch(root + 'motion/clips3.json?v=8').then(function (r) { return r.json(); }).then(function (m) {
       meta = m;
-      var after = function () { for (var q in meta) { if (meta[q].env || meta[q].torch) continue; var w = wm && wm[q]; if (/\|healthy$/.test(q)) { p1.push(w ? 'w:' + q : q); vidFor(q, false, !!w); } else pre.push({ k: q, tr: false, warp: !!w }); } };
+      var after = function () { for (var q in meta) { if (meta[q].env || meta[q].torch || meta[q].gate) continue; var w = wm && wm[q]; if (/\|healthy$/.test(q)) { p1.push(w ? 'w:' + q : q); vidFor(q, false, !!w); } else pre.push({ k: q, tr: false, warp: !!w }); } };
       if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=3').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
       if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=2').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|tr$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
     }).catch(function () { meta = null; ON = false; });
   }
-  return { init: init, draw: draw, covers: covers, replaces: replaces, bridgeFrame: bridgeFrame, progress: progress, isOff: function () { return off || !ON; }, tier: function () { return tier; },
+  return { gateClose: function () { if (!gateT) gateT = nowS(); }, gatePre: function () { gatePreOn = true; }, init: init, draw: draw, covers: covers, replaces: replaces, bridgeFrame: bridgeFrame, progress: progress, isOff: function () { return off || !ON; }, tier: function () { return tier; },
     off: function () { if (!GUARD) return; stepDown(); },
     perf: function (reset) { var r = { ms: perf.ms, max: perf.max, n: perf.n, loads: perf.loads, evict: perf.evict, mb: 0, tier: tier }; if (reset) { perf.ms = 0; perf.max = 0; perf.n = 0; } return r; },
     stats: function () { var res = []; for (var id in vids) if (vids[id].playing) res.push(id); return { on: ON && !off, tier: tier, clips: meta ? Object.keys(meta).length : 0, mb: 0, resident: res, mobile: MOBILE }; } };
@@ -12112,7 +12125,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1128-2318';
+    const BUILD_ID = '1128-2325';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
