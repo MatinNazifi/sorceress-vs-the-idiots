@@ -3601,7 +3601,7 @@ window.ArenaArt6 = (function () {
         for (jj = 0; jj < nn; jj++) { tp = -1; for (xx = jj * SW; xx < Math.min(w, (jj + 1) * SW) && tp < 0; xx++) for (yy = 0; yy < h; yy++) if (lab1[yy * w + xx]) { tp = yy; break; } ct1[jj] = tp < 0 ? -1 : tp + WALL_OFF; }
         pieces[l.file] = { w: w, h: h, lab: lab1, ids: [1] }; feet[l.file + '#1'] = { n: nn, ct: ct1, w: w, h: h, l: l, k: 1, cv: null, r: 1 }; return;
       }
-      var L = labelPieces(d, w, h), n = Math.ceil(w / SW), cnt = new Int32Array(L.nc + 1), k, i, ids = [], b = baseAlpha(l);
+      var L = labelPieces(d, w, h), n = Math.ceil(w / SW), cnt = new Int32Array(L.nc + 1), k, i, ids = [], b = baseAlpha(l), lp = [];
       for (i = 0; i < w * h; i++) cnt[L.lab[i]]++;
       for (k = 1; k <= L.nc; k++) if (cnt[k] >= 25) ids.push(k);
       pieces[l.file] = { w: w, h: h, lab: L.lab, ids: ids };
@@ -3612,7 +3612,7 @@ window.ArenaArt6 = (function () {
         cl.forEach(function (g) {   // one post: its foot = its lowest pixel; contact = foot, or DECK higher when it stands in the water
           var foot = 0, cx = l.x + ((g[0] + g[g.length - 1] + 1) / 2) * SW, deck = false, o; g.forEach(function (jj) { if (sb[jj] > foot) foot = sb[jj]; });
           for (o = 3; o <= 15 && !deck; o += 6) deck = baseSolid(b, cx, l.y + foot + o);
-          g.forEach(function (jj) { ct[jj] = foot - (deck ? 0 : DECK); }); var yb = foot, qq; for (qq = 0; qq < 70 && baseSolid(b, cx, l.y + foot + qq); qq++) yb = foot + qq; rp.push({ x: cx, y: l.y + yb - 2, water: !(baseSolid(b, cx - 45, l.y + foot + 10) || baseSolid(b, cx + 45, l.y + foot + 10)), ph: (cx * 0.0137) % 1 });   /* the ripple sits at the bottom of the pillar in the BASE bridge art; a post with planks at its side (wide below the foot) stands on the deck: no ripple. The old test (is there anything below the foot) said 'deck' for all 17 posts, so no ripple was ever drawn (Matin: no wave at the pillars). Tested on the art: left 7 of 9 posts, right 6 of 8 */
+          g.forEach(function (jj) { ct[jj] = foot - (deck ? 0 : DECK); }); var yb = foot, qq; for (qq = 0; qq < 70 && baseSolid(b, cx, l.y + foot + qq); qq++) yb = foot + qq; var pp = { x: cx, y: l.y + yb - 2, water: true, ph: (cx * 0.0137) % 1 }; rp.push(pp); lp.push(pp);   /* the ripple sits at the bottom of the pillar in the BASE bridge art; a post with planks at its side (wide below the foot) stands on the deck: no ripple. The old test (is there anything below the foot) said 'deck' for all 17 posts, so no ripple was ever drawn (Matin: no wave at the pillars). Tested on the art: left 7 of 9 posts, right 6 of 8 */
         });
         for (j = 0; j < n; j++) {
           if (sb[j] < 0 || (ct[j] >= 0 && th[j] >= 28)) continue;
@@ -3621,6 +3621,8 @@ window.ArenaArt6 = (function () {
         }
         feet[l.file + '#' + k] = { n: n, ct: ct, w: w, h: h, l: l, k: k, cv: null, r: 1, posts: rp };
       });
+      /* INNER pillars (Matin 11-28: "the inner columns do not need" a ripple): a post with another post of the layer below it on the screen (x within 140, 100 to 450 px lower) is on the back rail, in the pocket next to the island wall. Posts closer than 28 x 30 px are one pillar (no double ripple). */
+      lp.forEach(function (p1, ia) { lp.forEach(function (p2, ib) { if (ia === ib) return; var dx = Math.abs(p2.x - p1.x), dy = p2.y - p1.y; if (dx < 140 && dy > 100 && dy < 450) p1.water = false; if (dx < 28 && Math.abs(dy) < 30 && ib < ia) p1.water = false; }); });
     });
     buildCanvases();
   }
@@ -3725,7 +3727,7 @@ window.ArenaArt6 = (function () {
         X = v.W * 0.5 + v.z * (((p.x / k) - fit.tx) / fit.s - ax); Y = v.H * 0.5 + v.z * (((p.y / k) - fit.ty) / fit.s - ay);
         if (X < -200 || X > v.W + 200 || Y < -200 || Y > v.H + 200) continue;
         for (r = 0; r < 2; r++) {
-          ph = (t * 0.2 + p.ph + r * 0.5) % 1; rad = (18 + 52 * ph) * sc; a = Math.sin(Math.PI * Math.min(1, ph * 1.1)) * 0.62; if (a < 0.02) continue; f = rad / tx.rx;
+          ph = (t * 0.2 + p.ph + r * 0.5) % 1; rad = (11 + 34 * ph) * sc; a = Math.sin(Math.PI * Math.min(1, ph * 1.1)) * 0.4; if (a < 0.02) continue; f = rad / tx.rx;
           ctx.globalAlpha = a; ctx.save(); ctx.translate(X, Y); ctx.scale(f, f); ctx.drawImage(tx.c, -tx.cx, -tx.cy); ctx.restore();                  /* front crescent */
           ctx.globalAlpha = a * 0.5; ctx.save(); ctx.translate(X, Y); ctx.scale(f * 1.06, -f * 1.06); ctx.drawImage(tx.c, -tx.cx, -tx.cy); ctx.restore();   /* back crescent, mirrored, fainter */
         }
@@ -12108,7 +12110,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1128-2258';
+    const BUILD_ID = '1128-2303';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
