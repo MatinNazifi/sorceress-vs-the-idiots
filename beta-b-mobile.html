@@ -3801,12 +3801,11 @@ window.ArenaArt6 = (function () {
         for (r = 0; r < 3; r++) {
           ph = (t * 0.26 + p.ph + r / 3) % 1; rad = (14 + 56 * ph) * sc; a = Math.sin(Math.PI * Math.min(1, ph * 1.1)) * 0.78;
           if (a < 0.02) continue;
-          for (pass = 0; pass < 2; pass++) {   /* pass 0 = soft teal body under the stroke, pass 1 = the pale painted line */
-            ctx.strokeStyle = pass ? 'rgba(228,246,246,' + a.toFixed(3) + ')' : 'rgba(110,184,186,' + (a * 0.38).toFixed(3) + ')';
-            var wm = (pass ? 2.0 : 5.2) * sc * (0.55 + 0.45 * (1 - ph));
-            rippleArc(ctx, X, Y, rad, rad * 0.4, 0.08 * Math.PI + p.ph, 0.78 * Math.PI + p.ph, wm);          /* front arc: the strongest */
-            rippleArc(ctx, X, Y, rad * 1.04, rad * 0.42, 1.08 * Math.PI + p.ph, 1.46 * Math.PI + p.ph, wm * 0.7);   /* back-left piece */
-            rippleArc(ctx, X, Y, rad * 0.96, rad * 0.38, 0.86 * Math.PI + p.ph, 1.0 * Math.PI + p.ph, wm * 0.55);  /* short broken piece */
+          for (pass = 0; pass < 3; pass++) {   /* the swamp art's waves are WIDE SOFT streaks (about 7 level px wide, blurred edges, pale teal-white, tapered): three widths stacked = a soft edge without a blur filter */
+            ctx.strokeStyle = 'rgba(' + (pass === 2 ? '226,246,242' : pass === 1 ? '190,232,228' : '150,214,212') + ',' + (a * (pass === 2 ? 0.34 : pass === 1 ? 0.22 : 0.13)).toFixed(3) + ')';
+            var wm = (pass === 2 ? 3.4 : pass === 1 ? 6.6 : 11) * sc * (0.6 + 0.4 * (1 - ph));
+            rippleArc(ctx, X, Y, rad, rad * 0.42, 0.02 * Math.PI + p.ph, 0.92 * Math.PI + p.ph, wm);               /* front arc, the longest and widest */
+            rippleArc(ctx, X, Y, rad * 1.05, rad * 0.44, 1.02 * Math.PI + p.ph, 1.62 * Math.PI + p.ph, wm * 0.8);  /* back piece */
           }
         }
       }
@@ -12454,7 +12453,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1128-2249';
+    const BUILD_ID = '1128-2253';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
