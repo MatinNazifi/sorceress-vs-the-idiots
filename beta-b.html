@@ -3612,7 +3612,7 @@ window.ArenaArt6 = (function () {
         cl.forEach(function (g) {   // one post: its foot = its lowest pixel; contact = foot, or DECK higher when it stands in the water
           var foot = 0, cx = l.x + ((g[0] + g[g.length - 1] + 1) / 2) * SW, deck = false, o; g.forEach(function (jj) { if (sb[jj] > foot) foot = sb[jj]; });
           for (o = 3; o <= 15 && !deck; o += 6) deck = baseSolid(b, cx, l.y + foot + o);
-          g.forEach(function (jj) { ct[jj] = foot - (deck ? 0 : DECK); }); rp.push({ x: cx, y: l.y + foot - 3, water: !deck, ph: (cx * 0.0137) % 1 });
+          g.forEach(function (jj) { ct[jj] = foot - (deck ? 0 : DECK); }); var yb = foot, qq; for (qq = 0; qq < 70 && baseSolid(b, cx, l.y + foot + qq); qq++) yb = foot + qq; rp.push({ x: cx, y: l.y + yb - 2, water: !(baseSolid(b, cx - 45, l.y + foot + 10) || baseSolid(b, cx + 45, l.y + foot + 10)), ph: (cx * 0.0137) % 1 });   /* the ripple sits at the bottom of the pillar in the BASE bridge art; a post with planks at its side (wide below the foot) stands on the deck: no ripple. The old test (is there anything below the foot) said 'deck' for all 17 posts, so no ripple was ever drawn (Matin: no wave at the pillars). Tested on the art: left 7 of 9 posts, right 6 of 8 */
         });
         for (j = 0; j < n; j++) {
           if (sb[j] < 0 || (ct[j] >= 0 && th[j] >= 28)) continue;
@@ -3703,7 +3703,7 @@ window.ArenaArt6 = (function () {
   var rippleOff = /[?&]ripples=0/.test(location.search);
   function drawRipples(ctx, v, ax, ay, t) {
     var k = data.k, sc = v.z / (k * fit.s), key, e, i, p, X, Y, r, ph, rad, a, w = Math.max(1.2, 1.1 * sc);
-    ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = w;
+    ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'round'; ctx.lineWidth = w;
     for (key in feet) {
       e = feet[key]; if (!e.posts || cur[e.l.module] !== e.l.state) continue;
       for (i = 0; i < e.posts.length; i++) {
@@ -12094,7 +12094,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1128-2201';
+    const BUILD_ID = '1128-2232';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
