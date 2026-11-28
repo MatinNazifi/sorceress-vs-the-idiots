@@ -4092,7 +4092,7 @@ window.ArenaClips = (function () {
   function vidFor(k, tr, warp) {
     var id = (tr ? 'tr:' : warp ? 'w:' : '') + k, e = vids[id], m = tr ? trm && trm[k] : warp ? wm && wm[k] : meta && meta[k]; if (e) return e; if (!m) return null;
     var v = document.createElement('video'); v.muted = true; v.loop = !!m.loop && !tr; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.style.cssText = 'width:64px;height:64px';
-    v.src = root + (tr ? 'video/' + m.tiers[tier] + '?v=2' : warp ? 'warp/' + m.tiers[tier] + '?v=3' : 'motion/' + m.tiers[tier] + '?v=4'); host.appendChild(v); perf.loads++;
+    v.src = root + (tr ? 'video/' + m.tiers[tier] + '?v=2' : warp ? 'warp/' + m.tiers[tier] + '?v=4' : 'motion/' + m.tiers[tier] + '?v=4'); host.appendChild(v); perf.loads++;
     e = vids[id] = { v: v, k: k, id: id, seen: nowS(), playing: false, tr: !!tr, warp: !!warp, drewAt: 0 }; return e;
   }
   function ready(e) { return e && e.v.readyState >= 2 && e.v.videoWidth > 0; }
@@ -4115,6 +4115,18 @@ window.ArenaClips = (function () {
     ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(v, 0, 0, hw, vh, r.X, r.Y, r.sw, r.sh);
     ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(v, hw + 8, 0, hw, vh, r.X, r.Y, r.sw, r.sh);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  }
+  function featherMask(w, h, f) {   // alpha ramps along the 4 edges: the region video is a crop of the plate, the soft edge hides the join
+    var m = document.createElement('canvas'); m.width = w; m.height = h; var c = m.getContext('2d'); f = Math.max(2, Math.min(f, w / 2 - 1, h / 2 - 1));
+    var gx = c.createLinearGradient(0, 0, w, 0), gy = c.createLinearGradient(0, 0, 0, h), s;
+    for (s = 0; s < 2; s++) { var g = s ? gy : gx, n = s ? h : w; g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(f / n, '#000'); g.addColorStop(1 - f / n, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); }
+    c.fillStyle = gx; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'destination-in'; c.fillStyle = gy; c.fillRect(0, 0, w, h); return m;
+  }
+  function envFull(ctx, e, r, mm) {   // the swamp region = the Flow clip ITSELF (not a light overlay on the still plate), feathered into the plate
+    var w = Math.max(2, Math.round(r.sw)), h = Math.max(2, Math.round(r.sh)), cv = e.cv;
+    if (!cv || cv.width !== w || cv.height !== h) { cv = e.cv = document.createElement('canvas'); cv.width = w; cv.height = h; e.cx = cv.getContext('2d'); e.mk = featherMask(w, h, w / mm.rw * 56); }
+    var c = e.cx; c.globalCompositeOperation = 'source-over'; c.drawImage(e.v, 0, 0, w, h); c.globalCompositeOperation = 'destination-in'; c.drawImage(e.mk, 0, 0); c.globalCompositeOperation = 'source-over';
+    ctx.drawImage(cv, r.X, r.Y);
   }
   // true where a real video is already drawing this layer: the procedural lava / water effects (05e) are skipped there
   function covers(l) {
@@ -4140,7 +4152,7 @@ window.ArenaClips = (function () {
     var m = l.module, now = nowS(), r, e, mm; frame++;
     if (frame % 90 === 0) { sweep(); prefetch(); }
     if (m === 'environment') {   // the swamp plate: every region plays only while its rectangle is on screen
-      for (var ek in meta) { mm = meta[ek]; if (!mm.env) continue; r = place(mm.rx, mm.ry, mm.rw, mm.rh); if (!r) continue; e = vidFor(ek); e.seen = now; e.pre = false; if (ready(e)) { startLoop(e, mm); motion(ctx, e, r, 1); } }
+      for (var ek in meta) { mm = meta[ek]; if (!mm.env) continue; r = place(mm.rx, mm.ry, mm.rw, mm.rh); if (!r) continue; e = vidFor(ek); e.seen = now; e.pre = false; if (ready(e)) { startLoop(e, mm); if (mm.envfull) envFull(ctx, e, r, mm); else motion(ctx, e, r, 1); } }
       return;
     }
     if (m === 'crypt_wall_front') {   // the blue torches of the crypt gates (one clip, drawn at the 3 doors) on top of the gate wall
@@ -4181,10 +4193,10 @@ window.ArenaClips = (function () {
   function init(baseUrl) {
     root = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/'; t0 = nowS(); if (!ON) return;
     host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1'; document.body.appendChild(host);
-    fetch(root + 'motion/clips3.json?v=5').then(function (r) { return r.json(); }).then(function (m) {
+    fetch(root + 'motion/clips3.json?v=6').then(function (r) { return r.json(); }).then(function (m) {
       meta = m;
       var after = function () { for (var q in meta) { if (meta[q].env || meta[q].torch) continue; var w = wm && wm[q]; if (/\|healthy$/.test(q)) { p1.push(w ? 'w:' + q : q); vidFor(q, false, !!w); } else pre.push({ k: q, tr: false, warp: !!w }); } };
-      if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=2').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
+      if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=3').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
       if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=2').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|tr$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
     }).catch(function () { meta = null; ON = false; });
   }
@@ -12060,7 +12072,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1128-1719';
+    const BUILD_ID = '1128-1835';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
