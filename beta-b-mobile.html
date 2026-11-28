@@ -11817,7 +11817,8 @@ telemetryInit();
       const _pt0 = PERF.on ? performance.now() : 0;
       if (PERF.on) perfFrame(rawDt);
 
-      if (isPausedForModal || isGameOver || isPausedByUser || !runStarted || loadHoldTick()) {
+      const loadHeld = loadHoldTick();   /* ticked every frame, also while the pause panel is up: it used to be skipped by the || chain, so a bar created before a pause stayed on screen for ever (Matin: stuck on loading) */
+      if (isPausedForModal || isGameOver || isPausedByUser || !runStarted || loadHeld) {
         timedDraw();
         return;
       }
@@ -12419,7 +12420,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1128-1835';
+    const BUILD_ID = '1128-1849';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
