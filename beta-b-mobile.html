@@ -3693,7 +3693,9 @@ window.ArenaArt6 = (function () {
         cl.forEach(function (g) {   // one post: its foot = its lowest pixel; contact = foot, or DECK higher when it stands in the water
           var foot = 0, cx = l.x + ((g[0] + g[g.length - 1] + 1) / 2) * SW, deck = false, o; g.forEach(function (jj) { if (sb[jj] > foot) foot = sb[jj]; });
           for (o = 3; o <= 15 && !deck; o += 6) deck = baseSolid(b, cx, l.y + foot + o);
-          g.forEach(function (jj) { ct[jj] = foot - (deck ? 0 : DECK); }); var yb = foot, qq; for (qq = 0; qq < 70 && baseSolid(b, cx, l.y + foot + qq); qq++) yb = foot + qq; var pp = { x: cx, y: l.y + yb - 2, water: true, ph: (cx * 0.0137) % 1 }; rp.push(pp); lp.push(pp);   /* the ripple sits at the bottom of the pillar in the BASE bridge art; a post with planks at its side (wide below the foot) stands on the deck: no ripple. The old test (is there anything below the foot) said 'deck' for all 17 posts, so no ripple was ever drawn (Matin: no wave at the pillars). Tested on the art: left 7 of 9 posts, right 6 of 8 */
+          g.forEach(function (jj) { ct[jj] = foot - (deck ? 0 : DECK); }); var bx = 0, bn = 0, rr, xx, c0 = ((g[0] + g[g.length - 1] + 1) / 2) * SW, lo, hi;   /* the pillar's FOOT centre = the middle of its pixels in the bottom 4 rows (the column-group centre was up to 16 units off: Matin, one ripple badly placed) */
+          for (rr = foot - 3; rr <= foot; rr++) { lo = -1; hi = -1; for (xx = Math.max(0, c0 - 45) | 0; xx < Math.min(w, c0 + 45); xx++) if (L.lab[rr * w + xx] === k) { if (lo < 0) lo = xx; hi = xx; } if (lo >= 0) { bx += (lo + hi) / 2; bn++; } }
+          var cxb = bn ? l.x + bx / bn : cx, yb = foot, qq; for (qq = 0; qq < 70 && baseSolid(b, cxb, l.y + foot + qq); qq++) yb = foot + qq; var pp = { x: cxb, y: l.y + yb - 2, water: true, ph: (cxb * 0.0137) % 1 }; rp.push(pp); lp.push(pp);   /* the ripple sits at the bottom of the pillar in the BASE bridge art; a post with planks at its side (wide below the foot) stands on the deck: no ripple. The old test (is there anything below the foot) said 'deck' for all 17 posts, so no ripple was ever drawn (Matin: no wave at the pillars). Tested on the art: left 7 of 9 posts, right 6 of 8 */
         });
         for (j = 0; j < n; j++) {
           if (sb[j] < 0 || (ct[j] >= 0 && th[j] >= 28)) continue;
@@ -12457,7 +12459,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1128-2303';
+    const BUILD_ID = '1128-2308';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
