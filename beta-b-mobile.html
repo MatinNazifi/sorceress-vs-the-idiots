@@ -4212,7 +4212,7 @@ window.ArenaClips = (function () {
   // true where a real video is already drawing this layer: the procedural lava / water effects (05e) are skipped there
   function covers(l) {
     if (!ON || off || !meta) return false;
-    if (l.module === 'environment') { for (var id in vids) if (!vids[id].tr && meta[vids[id].k] && meta[vids[id].k].env && ready(vids[id])) return true; return false; }
+    if (l.module === 'environment') return false;   /* Matin 11-28: the game's own waves (05e water) stay on the whole swamp plate; the region clips are drawn on top of them and replace what is under them */
     var key = l.module + '|' + (l.state === 'collapsed_all' ? 'collapsed' : l.state), e = vids[wm && wm[key] ? 'w:' + key : key]; return ready(e) && e.playing;
   }
   // true while the moving BRIDGE video is drawing this layer (it was drawn in the last 0.25 s): ArenaArt6 then hides the static copy, so only the animation shows (no image overlay)
@@ -12420,7 +12420,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1128-1855';
+    const BUILD_ID = '1128-1935';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
