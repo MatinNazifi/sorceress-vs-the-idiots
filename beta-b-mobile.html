@@ -3849,8 +3849,8 @@ window.ArenaArt6 = (function () {
       if (!(typeof ArenaClips !== 'undefined' && ArenaClips.replaces(l))) drawLayer(ctx, v, l, p, ax, ay, !!pl);   /* a moving bridge video (05f) draws the bridge itself: no static copy under it */
       if (fxOn && !(typeof ArenaClips !== 'undefined' && ArenaClips.covers(l))) ArenaFx6.afterLayer(ctx, v, l, p, fxPlace);   /* where a real Flow video already moves this layer (05f) the procedural lava / water effect is skipped */   // moving water + pulsing lava (05e), drawn right on top of the layer it belongs to
       if (!front && typeof ArenaClips !== 'undefined') ArenaClips.draw(ctx, l, p, fxPlace, t, prev[m], t0[m]);   // Omni world clips (05f): the animated island / bridge / pit art on top of the same layer
+      if (l.module === 'environment' && !front && !rippleOff) { try { drawRipples(ctx, v, ax, ay, t); } catch (err) { rippleOff = true; if (window.console) console.warn('ripples off:', err); } }   /* Matin: the ripples are WATER: drawn right after the swamp plate (and its region clips), BEFORE every bridge / island layer, so the art, posts and ropes cover them. A code effect must never break the frame. */
     }
-    if (!front && !rippleOff) { try { drawRipples(ctx, v, ax, ay, t); } catch (err) { rippleOff = true; if (window.console) console.warn('ripples off:', err); } }   /* a code effect must never break the frame */
   }
   /* ArenaFx6 hook (2026-11-27): converts a level-canvas rectangle to screen px with the SAME formula as drawLayer; the frame's view is stored by drawPass */
   var fxV = null, fxAx = 0, fxAy = 0, fxOn = false, fxR = { X: 0, Y: 0, sw: 0, sh: 0 }, fxSlow = 0;
@@ -12441,7 +12441,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1128-2232';
+    const BUILD_ID = '1128-2245';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
