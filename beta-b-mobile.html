@@ -4306,12 +4306,12 @@ window.ArenaClips = (function () {
     }
     var st = l.state === 'collapsed_all' ? 'collapsed' : l.state, k = m + '|' + st, wmm = wm && wm[k]; mm = wmm || meta[k]; if (!mm) return;
     if (tState !== undefined && t - tState < 15) lastChange = now;
-    var tm = trm && trm[m + '|tr'], since = tState !== undefined ? t - tState : 99, cid = (wmm ? 'w:' : '') + k;
+    var trk = st === 'collapsed' ? '|tr' : (prevState === 'healthy' ? '|trh' : ''), tm = trk && trm && trm[m + trk], since = tState !== undefined ? t - tState : 99, cid = (wmm ? 'w:' : '') + k;
     if (curId[m] !== cid) { var oe = vids[curId[m]]; if (oe) oe.keep = false; prevId[m] = curId[m]; curId[m] = cid; }   // state changed: the old clip stays for the hand-over, the new one becomes resident
     var pe = prevId[m] && prevId[m] !== cid ? vids[prevId[m]] : null, pm = pe && lastMM[prevId[m]];
     if (pe && pm && wmm) pe.seen = now;
-    if (st === 'collapsed' && prevState && prevState !== 'collapsed' && tm && CAN_ALPHA && since < TR_DUR + 0.3) {   // the fall: the transition video plays once (soft fades in / out), then the collapsed loop takes over
-      var te = vidFor(m + '|tr', true); te.seen = now; te.pre = false; te.keep = true; trAt[m] = now;
+    if (tm && CAN_ALPHA && (st === 'collapsed' ? (prevState && prevState !== 'collapsed') : prevState === 'healthy') && since < TR_DUR + 0.3) {   /* healthy -> damaged / cracking / warning: the 'trh' clip (Matin 11-29: transitions between ALL states) */   // the fall: the transition video plays once (soft fades in / out), then the collapsed loop takes over
+      var te = vidFor(m + trk, true); te.seen = now; te.pre = false; te.keep = true; trAt[m] = now;
       if (ready(te)) {
         if (!te.fired) { te.fired = true; te.v.loop = false; te.v.playbackRate = Math.min(8, Math.max(1, tm.dur / TR_DUR)); te.v.currentTime = 0; var pp = te.v.play(); if (pp && pp.catch) pp.catch(function () { /* blocked */ }); te.playing = true; }
         r = place(l.x + tm.rx, l.y + tm.ry, tm.rw, tm.rh); if (r) { ctx.globalAlpha = Math.min(1, since / 0.25, (TR_DUR + 0.3 - since) / 0.5); ctx.drawImage(te.v, r.X, r.Y, r.sw, r.sh); ctx.globalAlpha = 1; }
@@ -4320,8 +4320,8 @@ window.ArenaClips = (function () {
       }
       return;
     }
-    if (st !== 'collapsed' || !prevState) { var tk = vids['tr:' + m + '|tr']; if (tk) tk.fired = false; }
-    var fade = (st === 'collapsed' && tm && CAN_ALPHA && since >= TR_DUR && since < TR_DUR + 0.8) ? (since - TR_DUR) / 0.8 : 1;
+    { var tk = vids['tr:' + m + '|tr'], tkh = vids['tr:' + m + '|trh']; if (tk && (st !== 'collapsed' || !prevState)) tk.fired = false; if (tkh && !(prevState === 'healthy' && st !== 'collapsed')) tkh.fired = false; }
+    var fade = (tm && CAN_ALPHA && since >= TR_DUR && since < TR_DUR + 0.8) ? (since - TR_DUR) / 0.8 : 1;
     r = place(l.x + mm.rx, l.y + mm.ry, mm.rw, mm.rh); e = vidFor(k, false, !!wmm); e.seen = now; e.pre = false; e.keep = true; if (!r) return;
     if (ready(e)) {
       startLoop(e, mm); lastMM[cid] = mm; if (e.t1 === undefined) e.t1 = now;
@@ -4350,7 +4350,7 @@ window.ArenaClips = (function () {
       meta = m;
       var after = function () { for (var q in meta) { if (meta[q].env || meta[q].torch || meta[q].gate) continue; var w = wm && wm[q]; if (/\|healthy$/.test(q)) { p1.push(w ? 'w:' + q : q); vidFor(q, false, !!w); } else pre.push({ k: q, tr: false, warp: !!w }); } };
       if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=6').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
-      if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=2').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|tr$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
+      if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=3').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|trh?$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
     }).catch(function () { meta = null; ON = false; });
   }
   return { ripplePosts: function (m, st) { var mm = wm && wm[m + '|' + (st === 'collapsed_all' ? 'collapsed' : st)]; return mm && mm.rip ? { rx: mm.rx, ry: mm.ry, pts: mm.rip } : null; }, gateClose: function () { if (!gateT) gateT = nowS(); }, gatePre: function () { gatePreOn = true; }, init: init, draw: draw, covers: covers, replaces: replaces, bridgeFrame: bridgeFrame, progress: progress, isOff: function () { return off || !ON; }, tier: function () { return tier; },
@@ -12492,7 +12492,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1129-1449';
+    const BUILD_ID = '1129-1541';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
