@@ -4220,7 +4220,7 @@ window.ArenaClips = (function () {
   function vidFor(k, tr, warp) {
     var id = (tr ? 'tr:' : warp ? 'w:' : '') + k, e = vids[id], m = tr ? trm && trm[k] : warp ? wm && wm[k] : meta && meta[k]; if (e) return e; if (!m) return null;
     var v = document.createElement('video'); v.muted = true; v.loop = !!m.loop && !tr; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.style.cssText = 'width:64px;height:64px';
-    v.src = root + (tr ? 'video/' + m.tiers[tier] + '?v=2' : warp ? 'warp/' + m.tiers[tier] + '?v=5' : 'motion/' + m.tiers[tier] + '?v=5'); host.appendChild(v); perf.loads++;
+    v.src = root + (tr ? 'video/' + m.tiers[tier] + '?v=2' : warp ? 'warp/' + m.tiers[tier] + '?v=6' : 'motion/' + m.tiers[tier] + '?v=5'); host.appendChild(v); perf.loads++;
     e = vids[id] = { v: v, k: k, id: id, seen: nowS(), playing: false, tr: !!tr, warp: !!warp, drewAt: 0 }; return e;
   }
   function ready(e) { return e && e.v.readyState >= 2 && e.v.videoWidth > 0; }
@@ -4349,7 +4349,7 @@ window.ArenaClips = (function () {
     fetch(root + 'motion/clips3.json?v=8').then(function (r) { return r.json(); }).then(function (m) {
       meta = m;
       var after = function () { for (var q in meta) { if (meta[q].env || meta[q].torch || meta[q].gate) continue; var w = wm && wm[q]; if (/\|healthy$/.test(q)) { p1.push(w ? 'w:' + q : q); vidFor(q, false, !!w); } else pre.push({ k: q, tr: false, warp: !!w }); } };
-      if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=6').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
+      if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=7').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
       if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=3').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|trh?$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
     }).catch(function () { meta = null; ON = false; });
   }
@@ -12492,7 +12492,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1129-1541';
+    const BUILD_ID = '1129-1601';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
