@@ -3848,7 +3848,9 @@ window.ArenaArt6 = (function () {
     }
     if (!runs) return;
     for (r = 0; r < runs.length; r++) {
-      run = runs[r]; e = run.e; if (cur[e.l.module] !== e.l.state || !e.cv) continue; refreshFront(e);
+      run = runs[r]; e = run.e; if (cur[e.l.module] !== e.l.state || !e.cv) continue;
+      if (/_front$/.test(e.l.module) && typeof ArenaClips !== 'undefined') { var fbm = e.l.module.replace(/_front$/, ''); if (ArenaClips.replaces({ module: fbm, state: cur[fbm] })) continue; }   /* Matin 11-30 (two bridges): while the Omni bridge animation plays it already contains the posts and ropes: the second copy (this front layer) is not drawn at all */
+      refreshFront(e);
       b = runBox(v, run, a[0], a[1]); if (b.x + b.w < 0 || b.x > v.W || b.y + b.h < 0 || b.y > v.H) continue;
       if (DBGPOSTS) { ctx.save(); ctx.strokeStyle = 'rgba(255,40,40,0.95)'; ctx.lineWidth = 3; cy = b.y + e.ct[run.a] * b.sc; ctx.beginPath(); ctx.moveTo(b.x, cy); ctx.lineTo(b.x + b.w, cy); ctx.stroke(); ctx.restore(); }   // ?posts=1: where the game puts this part's contact depth
       ctx.drawImage(e.cv, run.a * SW * e.r, 0, Math.min((run.b - run.a) * SW, e.w - run.a * SW) * e.r, e.h * e.r, b.x, b.y, b.w, b.h);
@@ -12511,7 +12513,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1130-0032';
+    const BUILD_ID = '1130-0046';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
