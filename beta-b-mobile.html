@@ -3803,18 +3803,25 @@ window.ArenaArt6 = (function () {
   function drawRipples(ctx, v, ax, ay, t) {
     var k = data.k, sc = v.z / (k * fit.s), key, e, i, p, X, Y, r, ph, rad, a, tx = rippleTex(), f;
     ctx.save(); ctx.globalCompositeOperation = 'source-over';
-    for (key in feet) {
-      e = feet[key]; if (!e.posts || cur[e.l.module] !== e.l.state) continue;
-      for (i = 0; i < e.posts.length; i++) {
-        p = e.posts[i]; if (!p.water) continue;
-        X = v.W * 0.5 + v.z * (((p.x / k) - fit.tx) / fit.s - ax); Y = v.H * 0.5 + v.z * (((p.y / k) - fit.ty) / fit.s - ay);
-        if (X < -200 || X > v.W + 200 || Y < -200 || Y > v.H + 200) continue;
-        for (r = 0; r < 2; r++) {
-          ph = (t * 0.2 + p.ph + r * 0.5) % 1; rad = (11 + 34 * ph) * sc; a = Math.sin(Math.PI * Math.min(1, ph * 1.1)) * 0.4; if (a < 0.02) continue; f = rad / tx.rx;
-          ctx.globalAlpha = a; ctx.save(); ctx.translate(X, Y); ctx.scale(f, f); ctx.drawImage(tx.c, -tx.cx, -tx.cy); ctx.restore();                  /* front crescent */
-          ctx.globalAlpha = a * 0.5; ctx.save(); ctx.translate(X, Y); ctx.scale(f * 1.06, -f * 1.06); ctx.drawImage(tx.c, -tx.cx, -tx.cy); ctx.restore();   /* back crescent, mirrored, fainter */
-        }
+    var one = function (p) {
+      X = v.W * 0.5 + v.z * (((p.x / k) - fit.tx) / fit.s - ax); Y = v.H * 0.5 + v.z * (((p.y / k) - fit.ty) / fit.s - ay);
+      if (X < -200 || X > v.W + 200 || Y < -200 || Y > v.H + 200) return;
+      for (r = 0; r < 2; r++) {
+        ph = (t * 0.2 + p.ph + r * 0.5) % 1; rad = (11 + 34 * ph) * sc; a = Math.sin(Math.PI * Math.min(1, ph * 1.1)) * 0.4; if (a < 0.02) continue; f = rad / tx.rx;
+        ctx.globalAlpha = a; ctx.save(); ctx.translate(X, Y); ctx.scale(f, f); ctx.drawImage(tx.c, -tx.cx, -tx.cy); ctx.restore();                  /* front crescent */
+        ctx.globalAlpha = a * 0.5; ctx.save(); ctx.translate(X, Y); ctx.scale(f * 1.06, -f * 1.06); ctx.drawImage(tx.c, -tx.cx, -tx.cy); ctx.restore();   /* back crescent, mirrored, fainter */
       }
+    };
+    /* Matin 11-29 (ripples misplaced / missing / one with no column): the bridges are Flow clips with their own pillars. While the bridge clip is on screen, its ripples sit at the pillar feet measured IN THE CLIP (warp/clips4.json 'rip'); the old still-art posts are used only when no clip plays */
+    var clipRip = {};
+    ['bridge_left', 'bridge_right'].forEach(function (bm) {
+      var st = cur[bm], bl = byKey[bm + '|' + st], cr = typeof ArenaClips !== 'undefined' && ArenaClips.ripplePosts && ArenaClips.ripplePosts(bm, st);
+      if (!bl || !cr || !ArenaClips.replaces({ module: bm, state: st })) return; clipRip[bm + '_front'] = 1;
+      cr.pts.forEach(function (q) { one({ x: bl.x + cr.rx + q[0], y: bl.y + cr.ry + q[1], ph: ((bl.x + cr.rx + q[0]) * 0.0137) % 1 }); });
+    });
+    for (key in feet) {
+      e = feet[key]; if (!e.posts || cur[e.l.module] !== e.l.state || clipRip[e.l.module]) continue;
+      for (i = 0; i < e.posts.length; i++) { p = e.posts[i]; if (p.water) one(p); }
     }
     ctx.restore();
   }
@@ -4207,6 +4214,7 @@ window.ArenaClips = (function () {
   }
   var tier = pickTier(), meta = null, wm = null, trm = null, root = '', host = null, vids = {}, p1 = [], pre = [], off = false, t0 = 0, frame = 0, nextPre = 0, lastChange = 0, hitches = [], lastT = 0;
   var perf = { ms: 0, max: 0, n: 0, loads: 0, evict: 0 }, gateT = 0, gatePreOn = false;
+  var curId = {}, prevId = {}, lastMM = {}, heldAt = {}, trAt = {}, XFADE = 1.0;   // Matin 11-29: the still picture must never show where a clip exists: the clip of the current state stays resident, the previous clip is held / cross-faded until the new one is ready
   function nowS() { return performance.now() / 1000; }
   function now30() { return nowS() - t0 > 15; }
   function vidFor(k, tr, warp) {
@@ -4228,7 +4236,9 @@ window.ArenaClips = (function () {
     var n = 0, i; for (i = 0; i < p1.length; i++) { var e = vids[p1[i]]; if (e && e.v.readyState >= 3) n++; } return p1.length ? n / p1.length : 1;
   }
   function prefetch() {   // quiet time: every other state of every piece (and its fall clip) starts buffering paused, one per 1.5 s
-    var n = nowS(); if (n < nextPre || !pre.length || progress() < 1) return; nextPre = n + 1.5; var it = pre.shift(), e = vidFor(it.k, it.tr, it.warp); if (e) { e.pre = true; e.v.pause(); }
+    var n = nowS(); if (n < nextPre || !pre.length || progress() < 1) return; nextPre = n + 0.5;   // next state of every piece first (damaged / cracking / warning), then the collapsed loops, then the fall clips
+    var rk = function (q) { return q.tr ? 2 : /\|collapsed$/.test(q.k) ? 1 : 0; }, bi = 0, bj; for (bj = 1; bj < pre.length; bj++) if (rk(pre[bj]) < rk(pre[bi])) bi = bj;
+    var it = pre.splice(bi, 1)[0], e = vidFor(it.k, it.tr, it.warp); if (e) { e.pre = true; e.v.pause(); }
   }
   function motion(ctx, e, r, a) {   // [add | darken] packed side by side: 'lighter' then 'multiply' over the fixed art
     var v = e.v, hw = (v.videoWidth - 8) / 2, vh = v.videoHeight; ctx.globalAlpha = a;   // [positive | 4 px black | 4 px white | negative]
@@ -4252,12 +4262,13 @@ window.ArenaClips = (function () {
   function covers(l) {
     if (!ON || off || !meta) return false;
     if (l.module === 'environment') return false;   /* Matin 11-28: the game's own waves (05e water) stay on the whole swamp plate; the region clips are drawn on top of them and replace what is under them */
-    var key = l.module + '|' + (l.state === 'collapsed_all' ? 'collapsed' : l.state), e = vids[wm && wm[key] ? 'w:' + key : key]; return ready(e) && e.playing;
+    var key = l.module + '|' + (l.state === 'collapsed_all' ? 'collapsed' : l.state), e = vids[wm && wm[key] ? 'w:' + key : key]; return (ready(e) && e.playing) || stillHidden(l.module);
   }
+  function stillHidden(m) { var n = nowS(); return (heldAt[m] && n - heldAt[m] < 0.6) || (trAt[m] && n - trAt[m] < 0.6); }   // a held previous clip / the fall clip is drawing this piece: no still, no procedural effect
   // true while the moving BRIDGE video is drawing this layer (it was drawn in the last 0.25 s): ArenaArt6 then hides the static copy, so only the animation shows (no image overlay)
   function replaces(l) {
     if (!ON || off || !wm) return false; var key = l.module + '|' + (l.state === 'collapsed_all' ? 'collapsed' : l.state); if (!wm[key]) return false;
-    var e = vids['w:' + key]; return !!e && ready(e) && nowS() - e.drewAt < 2.5;   /* a decode stall holds the last video frame: the still image never shows through */
+    var e = vids['w:' + key]; return (!!e && ready(e) && nowS() - e.drewAt < 2.5) || stillHidden(l.module);   /* a decode stall holds the last video frame: the still image never shows through */
   }
   // the bridge video's current frame + its rectangle (level px, relative to the bridge layer): ArenaArt6 refills the bridge's front posts / ropes from it
   function bridgeFrame(m, st) {
@@ -4295,27 +4306,36 @@ window.ArenaClips = (function () {
     }
     var st = l.state === 'collapsed_all' ? 'collapsed' : l.state, k = m + '|' + st, wmm = wm && wm[k]; mm = wmm || meta[k]; if (!mm) return;
     if (tState !== undefined && t - tState < 15) lastChange = now;
-    var tm = trm && trm[m + '|tr'], since = tState !== undefined ? t - tState : 99;
+    var tm = trm && trm[m + '|tr'], since = tState !== undefined ? t - tState : 99, cid = (wmm ? 'w:' : '') + k;
+    if (curId[m] !== cid) { var oe = vids[curId[m]]; if (oe) oe.keep = false; prevId[m] = curId[m]; curId[m] = cid; }   // state changed: the old clip stays for the hand-over, the new one becomes resident
+    var pe = prevId[m] && prevId[m] !== cid ? vids[prevId[m]] : null, pm = pe && lastMM[prevId[m]];
+    if (pe && pm && wmm) pe.seen = now;
     if (st === 'collapsed' && prevState && prevState !== 'collapsed' && tm && CAN_ALPHA && since < TR_DUR + 0.3) {   // the fall: the transition video plays once (soft fades in / out), then the collapsed loop takes over
-      var te = vidFor(m + '|tr', true); te.seen = now; te.pre = false;
+      var te = vidFor(m + '|tr', true); te.seen = now; te.pre = false; te.keep = true; trAt[m] = now;
       if (ready(te)) {
         if (!te.fired) { te.fired = true; te.v.loop = false; te.v.playbackRate = Math.min(8, Math.max(1, tm.dur / TR_DUR)); te.v.currentTime = 0; var pp = te.v.play(); if (pp && pp.catch) pp.catch(function () { /* blocked */ }); te.playing = true; }
         r = place(l.x + tm.rx, l.y + tm.ry, tm.rw, tm.rh); if (r) { ctx.globalAlpha = Math.min(1, since / 0.25, (TR_DUR + 0.3 - since) / 0.5); ctx.drawImage(te.v, r.X, r.Y, r.sw, r.sh); ctx.globalAlpha = 1; }
+      } else if (pe && pm && ready(pe)) {   // the fall clip is still loading: the last state keeps moving, never the still
+        r = place(l.x + pm.rx, l.y + pm.ry, pm.rw, pm.rh); if (r) { startLoop(pe, pm); pe.drewAt = now; heldAt[m] = now; ctx.drawImage(pe.v, r.X, r.Y, r.sw, r.sh); }
       }
       return;
     }
     if (st !== 'collapsed' || !prevState) { var tk = vids['tr:' + m + '|tr']; if (tk) tk.fired = false; }
     var fade = (st === 'collapsed' && tm && CAN_ALPHA && since >= TR_DUR && since < TR_DUR + 0.8) ? (since - TR_DUR) / 0.8 : 1;
-    r = place(l.x + mm.rx, l.y + mm.ry, mm.rw, mm.rh); e = vidFor(k, false, !!wmm); e.seen = now; e.pre = false; if (!r) return;
+    r = place(l.x + mm.rx, l.y + mm.ry, mm.rw, mm.rh); e = vidFor(k, false, !!wmm); e.seen = now; e.pre = false; e.keep = true; if (!r) return;
     if (ready(e)) {
-      startLoop(e, mm);
-      if (wmm) { e.drewAt = now; ctx.globalAlpha = Math.min(1, p) * Math.min(1, fade); ctx.drawImage(e.v, r.X, r.Y, r.sw, r.sh); ctx.globalAlpha = 1; }   // the bridge itself, moving (alpha video)
+      startLoop(e, mm); lastMM[cid] = mm; if (e.t1 === undefined) e.t1 = now;
+      var xa = (wmm && pe && pm && ready(pe)) ? Math.min(1, (now - e.t1) / XFADE) : 1;   // Matin 11-29: no transition clip between healthy / damaged: the old loop keeps moving under the new one while it fades in
+      if (wmm && xa < 1 && pe && pm && ready(pe)) { var pr = place(l.x + pm.rx, l.y + pm.ry, pm.rw, pm.rh); if (pr) { startLoop(pe, pm); pe.drewAt = now; heldAt[m] = now; ctx.globalAlpha = Math.min(1, p) * Math.min(1, fade); ctx.drawImage(pe.v, pr.X, pr.Y, pr.sw, pr.sh); ctx.globalAlpha = 1; } }
+      if (wmm) { e.drewAt = now; ctx.globalAlpha = Math.min(1, p) * Math.min(1, fade) * xa; ctx.drawImage(e.v, r.X, r.Y, r.sw, r.sh); ctx.globalAlpha = 1; }   // the bridge itself, moving (alpha video)
       else motion(ctx, e, r, Math.min(1, p) * Math.min(1, fade));
+    } else if (wmm && pe && pm && ready(pe)) {   // the new state's clip is not ready yet: the previous clip keeps moving (never the still picture)
+      var hr = place(l.x + pm.rx, l.y + pm.ry, pm.rw, pm.rh); if (hr) { startLoop(pe, pm); pe.drewAt = now; heldAt[m] = now; ctx.globalAlpha = Math.min(1, p); ctx.drawImage(pe.v, hr.X, hr.Y, hr.sw, hr.sh); ctx.globalAlpha = 1; }
     }
   }
   function stepDown() {   // frames keep spiking: one quality tier lower, then off (the fixed art stays)
-    var i = TIERS.indexOf(tier); for (var id in vids) dispose(id);
-    if (i < TIERS.length - 1) { tier = TIERS[i + 1]; if (window.console) console.warn('ArenaClips: hitches, quality step down to ' + tier); } else { off = true; if (window.console) console.warn('ArenaClips: hitches at the lowest tier, world clips switched off'); }
+    var i = TIERS.indexOf(tier); if (i >= TIERS.length - 1 && !MOBILE) return; for (var id in vids) dispose(id);
+    if (i < TIERS.length - 1) { tier = TIERS[i + 1]; if (window.console) console.warn('ArenaClips: hitches, quality step down to ' + tier); } else if (MOBILE) { off = true; if (window.console) console.warn('ArenaClips: hitches at the lowest tier, world clips switched off'); }   // Matin 11-29: on a desktop the clips are never switched off (they vanished after the first collapse); the lowest tier stays
   }
   (function guard(t) {
     requestAnimationFrame(guard); var d = lastT ? t - lastT : 0; lastT = t;
@@ -4329,11 +4349,11 @@ window.ArenaClips = (function () {
     fetch(root + 'motion/clips3.json?v=8').then(function (r) { return r.json(); }).then(function (m) {
       meta = m;
       var after = function () { for (var q in meta) { if (meta[q].env || meta[q].torch || meta[q].gate) continue; var w = wm && wm[q]; if (/\|healthy$/.test(q)) { p1.push(w ? 'w:' + q : q); vidFor(q, false, !!w); } else pre.push({ k: q, tr: false, warp: !!w }); } };
-      if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=3').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
+      if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=5').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
       if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=2').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|tr$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
     }).catch(function () { meta = null; ON = false; });
   }
-  return { gateClose: function () { if (!gateT) gateT = nowS(); }, gatePre: function () { gatePreOn = true; }, init: init, draw: draw, covers: covers, replaces: replaces, bridgeFrame: bridgeFrame, progress: progress, isOff: function () { return off || !ON; }, tier: function () { return tier; },
+  return { ripplePosts: function (m, st) { var mm = wm && wm[m + '|' + (st === 'collapsed_all' ? 'collapsed' : st)]; return mm && mm.rip ? { rx: mm.rx, ry: mm.ry, pts: mm.rip } : null; }, gateClose: function () { if (!gateT) gateT = nowS(); }, gatePre: function () { gatePreOn = true; }, init: init, draw: draw, covers: covers, replaces: replaces, bridgeFrame: bridgeFrame, progress: progress, isOff: function () { return off || !ON; }, tier: function () { return tier; },
     off: function () { if (!GUARD) return; stepDown(); },
     perf: function (reset) { var r = { ms: perf.ms, max: perf.max, n: perf.n, loads: perf.loads, evict: perf.evict, mb: 0, tier: tier }; if (reset) { perf.ms = 0; perf.max = 0; perf.n = 0; } return r; },
     stats: function () { var res = []; for (var id in vids) if (vids[id].playing) res.push(id); return { on: ON && !off, tier: tier, clips: meta ? Object.keys(meta).length : 0, mb: 0, resident: res, mobile: MOBILE }; } };
@@ -12472,7 +12492,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1129-1342';
+    const BUILD_ID = '1129-1426';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
