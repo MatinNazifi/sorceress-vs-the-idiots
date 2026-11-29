@@ -4126,19 +4126,21 @@ window.ArenaClips = (function () {
   var CAN_ALPHA = (function () { try { return !SAFARI && !IOS && document.createElement('video').canPlayType('video/webm; codecs="vp9"') !== ''; } catch (e) { return false; } })();
   var GUARD = !/[?&]clipguard=0/.test(qs), TR_DUR = 3;
   /* Matin 11-30: live move / scale of the front slab (healthy) like Photoshop, only with ?adj=1. Keys: I J K L move (Shift = x4), U / O scale, N / M width, Y / H height, 0 reset, C copy the numbers. Saved in localStorage; the normal link is untouched. */
-  var ADJ = /[?&]adj=1/.test(qs), adjv = { dx: 0, dy: 0, sx: 1, sy: 1 }, adjHud = null;
+  var ADJ = /[?&]adj=1/.test(qs), adjv = {}, adjSt = {}, adjSel = 'front', adjMods = ['front', 'main', 'left', 'right', 'bridge_left', 'bridge_right'], adjHud = null;
+  var adjCur = function () { var k = adjSel + '|' + (adjSt[adjSel] || 'healthy'); return adjv[k] || (adjv[k] = { dx: 0, dy: 0, sx: 1, sy: 1 }); };
   if (ADJ) {
-    try { var sv = JSON.parse(localStorage.getItem('frontAdj') || 'null'); if (sv && typeof sv.dx === 'number') adjv = sv; } catch (e) { /* no storage */ }
-    var adjShow = function () { if (!adjHud) { adjHud = document.createElement('div'); adjHud.style.cssText = 'position:fixed;left:6px;top:60px;z-index:99999;background:rgba(0,0,0,.72);color:#9f9;font:12px monospace;padding:6px 8px;pointer-events:none;white-space:pre'; document.body.appendChild(adjHud); } adjHud.textContent = 'FRONT SLAB ADJUST (healthy)\nmove  I J K L (Shift x4)\nscale U / O   width N / M   height Y / H\n0 reset   C copy numbers\ndx ' + adjv.dx.toFixed(1) + '  dy ' + adjv.dy.toFixed(1) + '  sx ' + adjv.sx.toFixed(4) + '  sy ' + adjv.sy.toFixed(4); try { localStorage.setItem('frontAdj', JSON.stringify(adjv)); } catch (e) { /* no storage */ } };
+    try { var sv = JSON.parse(localStorage.getItem('pieceAdj') || 'null'); if (sv && typeof sv === 'object') adjv = sv; var ov = JSON.parse(localStorage.getItem('frontAdj') || 'null'); if (ov && typeof ov.dx === 'number' && !adjv['front|healthy']) adjv['front|healthy'] = ov; } catch (e) { /* no storage */ }   // the first version stored only the front slab: keep Matin's numbers
+    var adjShow = function () { if (!adjHud) { adjHud = document.createElement('div'); adjHud.style.cssText = 'position:fixed;left:6px;top:60px;z-index:99999;background:rgba(0,0,0,.72);color:#9f9;font:12px monospace;padding:6px 8px;pointer-events:none;white-space:pre'; document.body.appendChild(adjHud); } var a = adjCur(); adjHud.textContent = 'PIECE ADJUST  (B = next piece)\nPIECE: ' + adjSel + ' | ' + (adjSt[adjSel] || 'healthy') + '\nmove I J K L (Shift x4)  scale U / O\nwidth N / M  height Y / H  0 reset  C copy ALL\ndx ' + a.dx.toFixed(1) + '  dy ' + a.dy.toFixed(1) + '  sx ' + a.sx.toFixed(4) + '  sy ' + a.sy.toFixed(4); try { localStorage.setItem('pieceAdj', JSON.stringify(adjv)); } catch (e) { /* no storage */ } };
     window.addEventListener('keydown', function (ev) {
-      if (ev.ctrlKey || ev.altKey || ev.metaKey) return; var k = ev.key.toLowerCase(), st = ev.shiftKey ? 4 : 1, hit = true;
-      if (k === 'i') adjv.dy -= 0.5 * st; else if (k === 'k') adjv.dy += 0.5 * st; else if (k === 'j') adjv.dx -= 0.5 * st; else if (k === 'l') adjv.dx += 0.5 * st;
-      else if (k === 'u') { adjv.sx *= 1 - 0.005 * st; adjv.sy *= 1 - 0.005 * st; } else if (k === 'o') { adjv.sx *= 1 + 0.005 * st; adjv.sy *= 1 + 0.005 * st; }
-      else if (k === 'n') adjv.sx *= 1 - 0.005 * st; else if (k === 'm') adjv.sx *= 1 + 0.005 * st; else if (k === 'y') adjv.sy *= 1 - 0.005 * st; else if (k === 'h') adjv.sy *= 1 + 0.005 * st;
-      else if (k === '0') adjv = { dx: 0, dy: 0, sx: 1, sy: 1 };
-      else if (k === 'c') { var tx = JSON.stringify({ dx: +adjv.dx.toFixed(2), dy: +adjv.dy.toFixed(2), sx: +adjv.sx.toFixed(4), sy: +adjv.sy.toFixed(4) }); try { navigator.clipboard.writeText(tx); } catch (e) { /* clipboard blocked */ } if (adjHud) adjHud.textContent += '\ncopied: ' + tx; if (window.console) console.log('frontAdj ' + tx); return; }
+      if (ev.ctrlKey || ev.altKey || ev.metaKey) return; var k = ev.key.toLowerCase(), st = ev.shiftKey ? 4 : 1, hit = true, a = adjCur();
+      if (k === 'b') { adjSel = adjMods[(adjMods.indexOf(adjSel) + 1) % adjMods.length]; }
+      else if (k === 'i') a.dy -= 0.5 * st; else if (k === 'k') a.dy += 0.5 * st; else if (k === 'j') a.dx -= 0.5 * st; else if (k === 'l') a.dx += 0.5 * st;
+      else if (k === 'u') { a.sx *= 1 - 0.005 * st; a.sy *= 1 - 0.005 * st; } else if (k === 'o') { a.sx *= 1 + 0.005 * st; a.sy *= 1 + 0.005 * st; }
+      else if (k === 'n') a.sx *= 1 - 0.005 * st; else if (k === 'm') a.sx *= 1 + 0.005 * st; else if (k === 'y') a.sy *= 1 - 0.005 * st; else if (k === 'h') a.sy *= 1 + 0.005 * st;
+      else if (k === '0') { a.dx = 0; a.dy = 0; a.sx = 1; a.sy = 1; }
+      else if (k === 'c') { var out = {}; for (var q in adjv) { var z = adjv[q]; if (z.dx || z.dy || z.sx !== 1 || z.sy !== 1) out[q] = { dx: +z.dx.toFixed(2), dy: +z.dy.toFixed(2), sx: +z.sx.toFixed(4), sy: +z.sy.toFixed(4) }; } var tx = JSON.stringify(out); try { navigator.clipboard.writeText(tx); } catch (e) { /* clipboard blocked */ } if (adjHud) adjHud.textContent += '\ncopied: ' + tx; if (window.console) console.log('pieceAdj ' + tx); return; }
       else hit = false;
-      if (hit) { adjShow(); } }, true);
+      if (hit) adjShow(); }, true);
     window.addEventListener('load', adjShow);
   }
   var ON = !/[?&]clips=0/.test(qs) && CAN;
@@ -4216,7 +4218,7 @@ window.ArenaClips = (function () {
   }
   function inner(ctx, l, p, place, t, prevState, tState) {
     var m = l.module, now = nowS(), r, e, mm; frame++;
-    if (ADJ && m === 'front' && l.state === 'healthy') { var plc = place, pcx = l.x + l.w / 2, pcy = l.y + l.h / 2, A = adjv; place = function (X, Y, W, H) { return plc(pcx + (X - pcx) * A.sx + A.dx, pcy + (Y - pcy) * A.sy + A.dy, W * A.sx, H * A.sy); }; }   // the live slab adjust (?adj=1 only)
+    if (ADJ) { adjSt[m] = l.state; var A = adjv[m + '|' + l.state]; if (A) { var plc = place, pcx = l.x + l.w / 2, pcy = l.y + l.h / 2; place = function (X, Y, W, H) { return plc(pcx + (X - pcx) * A.sx + A.dx, pcy + (Y - pcy) * A.sy + A.dy, W * A.sx, H * A.sy); }; } }   // the live piece adjust (?adj=1 only)
     if (frame % 90 === 0) { sweep(); prefetch(); }
     if (m === 'environment') {   // the swamp plate: every region plays only while its rectangle is on screen
       for (var ek in meta) { mm = meta[ek]; if (!mm.env) continue; r = place(mm.rx, mm.ry, mm.rw, mm.rh); if (!r) continue; e = vidFor(ek); e.seen = now; e.pre = false; if (ready(e)) { startLoop(e, mm); if (mm.envfull) envFull(ctx, e, r, mm); else motion(ctx, e, r, 1); } }
@@ -12162,7 +12164,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1130-0001';
+    const BUILD_ID = '1130-0007';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
