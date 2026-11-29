@@ -4134,7 +4134,7 @@ window.ArenaClips = (function () {
     try { var sv = JSON.parse(localStorage.getItem('pieceAdj') || 'null'); if (sv && typeof sv === 'object') adjv = sv; var ov = JSON.parse(localStorage.getItem('frontAdj') || 'null'); if (ov && typeof ov.dx === 'number' && !adjv['front|healthy']) adjv['front|healthy'] = ov; } catch (e) { /* no storage */ }   // the first version stored only the front slab: keep Matin's numbers
     var adjShow = function () { if (!adjHud) { adjHud = document.createElement('div'); adjHud.style.cssText = 'position:fixed;left:6px;top:60px;z-index:99999;background:rgba(0,0,0,.72);color:#9f9;font:12px monospace;padding:6px 8px;pointer-events:none;white-space:pre'; document.body.appendChild(adjHud); } var a = adjCur(); adjHud.textContent = 'PIECE ADJUST  (B = next piece)\nPIECE: ' + adjSel + ' | ' + (adjSt[adjSel] || 'healthy') + '\nmove I J K L (Shift x4)  scale U / O\nwidth N / M  height Y / H  0 reset  C copy ALL\ndx ' + a.dx.toFixed(1) + '  dy ' + a.dy.toFixed(1) + '  sx ' + a.sx.toFixed(4) + '  sy ' + a.sy.toFixed(4); try { localStorage.setItem('pieceAdj', JSON.stringify(adjv)); } catch (e) { /* no storage */ } };
     window.addEventListener('keydown', function (ev) {
-      if (ev.ctrlKey || ev.altKey || ev.metaKey) return; var k = ev.key.toLowerCase(), st = ev.shiftKey ? 4 : 1, hit = true, a = adjCur();
+      if (ev.ctrlKey || ev.altKey || ev.metaKey) return; var k = /^Key[A-Z]$/.test(ev.code || '') ? ev.code.charAt(3).toLowerCase() : (ev.code === 'Digit0' || ev.code === 'Numpad0') ? '0' : ev.key.toLowerCase(), st = ev.shiftKey ? 4 : 1, hit = true, a = adjCur();   // by the PHYSICAL key (ev.code): a Persian keyboard layout gives other letters in ev.key
       if (k === 'b') { adjSel = adjMods[(adjMods.indexOf(adjSel) + 1) % adjMods.length]; }
       else if (k === 'i') a.dy -= 0.5 * st; else if (k === 'k') a.dy += 0.5 * st; else if (k === 'j') a.dx -= 0.5 * st; else if (k === 'l') a.dx += 0.5 * st;
       else if (k === 'u') { a.sx *= 1 - 0.005 * st; a.sy *= 1 - 0.005 * st; } else if (k === 'o') { a.sx *= 1 + 0.005 * st; a.sy *= 1 + 0.005 * st; }
@@ -12166,7 +12166,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1130-0046';
+    const BUILD_ID = '1130-0232';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
