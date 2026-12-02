@@ -4391,8 +4391,8 @@ window.ArenaClips = (function () {
     fetch(root + 'motion/clips3.json?v=8').then(function (r) { return r.json(); }).then(function (m) {
       meta = m;
       var after = function () { for (var q in meta) { if (meta[q].env || meta[q].torch || meta[q].gate) continue; var w = wm && wm[q]; if (/\|healthy$/.test(q)) { p1.push(w ? 'w:' + q : q); vidFor(q, false, !!w); } else pre.push({ k: q, tr: false, warp: !!w }); } };
-      if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=27').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
-      if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=10').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|trh?$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
+      if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=28').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
+      if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=11').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|trh?$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
     }).catch(function () { meta = null; ON = false; });
   }
   return { ripplePosts: function (m, st) { var mm = wm && wm[m + '|' + (st === 'collapsed_all' ? 'collapsed' : st)]; return mm && mm.rip ? { rx: mm.rx, ry: mm.ry, pts: mm.rip } : null; }, gateClose: function () { if (!gateT) gateT = nowS(); }, gatePre: function () { gatePreOn = true; }, init: init, draw: draw, covers: covers, replaces: replaces, bridgeFrame: bridgeFrame, progress: progress, isOff: function () { return off || !ON; }, tier: function () { return tier; },
@@ -7411,7 +7411,7 @@ if (metaFx.regen > 0 && hero.hp > 0) hero.hp = Math.min(hero.maxHp, hero.hp + me
     }
 
     function hitHero(damage, srcType) {
-      if (isGod || urlParams.get('adj') === '1' || hero.iFrames > 0 || isGameOver) return;
+      if (isGod || urlParams.get('adj') === '1' || urlParams.get('maponly') === '1' || hero.iFrames > 0 || isGameOver) return;
       if (!hero.hurtClipT || hero.hurtClipT <= 0) { hero.hurtClipT = 0.5; playClipSfx('hero_hurt', 0.9, 0.5); }   // hurt clip + the sound that came with it
       if (srcType) telemetryHit(srcType); // remembers who last hurt the hero (killer stat)
       // Balance: damage taken * 0.9, then +5% (user: +10% harder overall)
@@ -11970,7 +11970,7 @@ telemetryInit();
       gameTime += dt;
       if (hero.hp > 0 && hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + 0.9 * dt);
 
-      if (gameTime >= World.runEnd && !isGameOver) {
+      if (gameTime >= World.runEnd && !isGameOver && urlParams.get('maponly') !== '1') {
         triggerGameOver(true);
         return;
       }
@@ -11987,7 +11987,7 @@ telemetryInit();
       const hasBoss = enemies.some(e => e.isBoss && e.hp > 0);
       updateBGM(dt, intensity, hasBoss);
 
-      updateSpawnDirector(dt);
+      if (urlParams.get('maponly') !== '1') updateSpawnDirector(dt);
       updateHero(dt);
       if (!weatherInit) { weatherInit = true; const wq = new URLSearchParams(location.search).get('weather'); if (wq === 'cycle') { // ?weather=cycle: all eight types one after another, 5 s each, the name shown on top (to look at them fast)
           let ci = 0; const lab = document.createElement('div'); lab.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);font:700 18px sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:4px 14px;border-radius:12px;z-index:99999;pointer-events:none'; document.body.appendChild(lab);
@@ -12064,6 +12064,50 @@ telemetryInit();
         return true;
       }
     };
+    if (urlParams.get('maponly') === '1') {
+      runStarted = true;
+      if (mainMenu) mainMenu.style.display = 'none';
+      const _ls = document.getElementById('loading-screen'); if (_ls) _ls.style.display = 'none';
+      const bar = document.createElement('div');
+      bar.id = 'maponly-controls';
+      bar.style.cssText = 'position:fixed;top:10px;right:10px;z-index:99998;display:flex;flex-wrap:wrap;gap:4px;max-width:440px;padding:6px;background:rgba(12,14,20,0.82);border:1px solid rgba(255,255,255,0.18);border-radius:6px;font:11px monospace;color:#e8ecf4';
+      const mods = [
+        { name: 'Main', states: ['Healthy', 'Warn', 'Dmg', 'Col'], acts: [null, () => ArenaArt6.warn('the west side of the hub'), () => ArenaArt6.land('the west side of the hub'), () => ArenaArt6.land('the east side of the hub')] },
+        { name: 'Left', states: ['Healthy', 'Warn', 'Col'], acts: [null, () => ArenaArt6.warn('the west wing'), () => ArenaArt6.land('the west wing')] },
+        { name: 'Right', states: ['Healthy', 'Warn', 'Col'], acts: [null, () => ArenaArt6.warn('the east wing'), () => ArenaArt6.land('the east wing')] },
+        { name: 'Front', states: ['Healthy', 'Warn', 'Col'], acts: [null, () => ArenaArt6.warn('the south shrine'), () => ArenaArt6.land('the south shrine')] },
+        { name: 'Br L', states: ['Healthy', 'Warn', 'Col'], acts: [null, () => ArenaArt6.warn('the west bridge'), () => ArenaArt6.land('the west bridge')] },
+        { name: 'Br R', states: ['Healthy', 'Warn', 'Col'], acts: [null, () => ArenaArt6.warn('the east bridge'), () => ArenaArt6.land('the east bridge')] }
+      ];
+      const entries = mods.map(m => {
+        const b = document.createElement('button');
+        b.style.cssText = 'background:rgba(255,255,255,0.1);color:#e8ecf4;border:1px solid rgba(255,255,255,0.2);border-radius:4px;padding:3px 7px;cursor:pointer;font:inherit';
+        const e = { m, idx: 0, b };
+        b.textContent = m.name + ': ' + m.states[0];
+        b.addEventListener('click', ev => {
+          ev.stopPropagation();
+          if (typeof ArenaArt6 === 'undefined') return;
+          if (e.idx + 1 >= m.states.length) { ArenaArt6.reset(); entries.forEach(x => { x.idx = 0; x.b.textContent = x.m.name + ': ' + x.m.states[0]; }); gateOpen = false; gateBtn.textContent = 'Gate: Closed'; return; }
+          e.idx++;
+          b.textContent = m.name + ': ' + m.states[e.idx];
+          if (m.acts[e.idx]) m.acts[e.idx]();
+        });
+        bar.appendChild(b);
+        return e;
+      });
+      let gateOpen = false;
+      const gateBtn = document.createElement('button');
+      gateBtn.style.cssText = 'background:rgba(255,255,255,0.1);color:#e8ecf4;border:1px solid rgba(255,255,255,0.2);border-radius:4px;padding:3px 7px;cursor:pointer;font:inherit';
+      gateBtn.textContent = 'Gate: Closed';
+      gateBtn.addEventListener('click', ev => { ev.stopPropagation(); if (typeof ArenaArt6 === 'undefined') return; gateOpen = !gateOpen; if (gateOpen) ArenaArt6.openCrypt(); else ArenaArt6.closeCrypt(); gateBtn.textContent = gateOpen ? 'Gate: Open' : 'Gate: Closed'; });
+      bar.appendChild(gateBtn);
+      const rstBtn = document.createElement('button');
+      rstBtn.style.cssText = 'background:rgba(220,70,70,0.35);color:#fff;border:1px solid rgba(255,140,140,0.4);border-radius:4px;padding:3px 7px;cursor:pointer;font:inherit';
+      rstBtn.textContent = 'Reset';
+      rstBtn.addEventListener('click', ev => { ev.stopPropagation(); if (typeof ArenaArt6 !== 'undefined') ArenaArt6.reset(); entries.forEach(x => { x.idx = 0; x.b.textContent = x.m.name + ': ' + x.m.states[0]; }); gateOpen = false; gateBtn.textContent = 'Gate: Closed'; });
+      bar.appendChild(rstBtn);
+      document.body.appendChild(bar);
+    }
 
     // --- QUICK JUMP (Matin 2026-11-26: "fast mode for this test, I don't want to spend ten minutes"). Needs ?god=1.
     //   &jump=crypt : the gates are opened and the hero starts INSIDE the crypt at its front-left edge (wall order, collision, finale)
@@ -12556,7 +12600,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1202-1450';
+    const BUILD_ID = '1202-1554';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
