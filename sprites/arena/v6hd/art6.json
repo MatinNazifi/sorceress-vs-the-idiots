@@ -213,10 +213,10 @@
 {
 "module": "bridge_left",
 "state": "collapsed",
-"x": 439,
-"y": 728,
-"w": 414,
-"h": 517,
+"x": 443,
+"y": 740,
+"w": 406,
+"h": 502,
 "z": 40,
 "above_player": false,
 "file": "bridge_left__collapsed.webp"
