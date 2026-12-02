@@ -7411,7 +7411,7 @@ if (metaFx.regen > 0 && hero.hp > 0) hero.hp = Math.min(hero.maxHp, hero.hp + me
     }
 
     function hitHero(damage, srcType) {
-      if (isGod || hero.iFrames > 0 || isGameOver) return;
+      if (isGod || urlParams.get('adj') === '1' || hero.iFrames > 0 || isGameOver) return;
       if (!hero.hurtClipT || hero.hurtClipT <= 0) { hero.hurtClipT = 0.5; playClipSfx('hero_hurt', 0.9, 0.5); }   // hurt clip + the sound that came with it
       if (srcType) telemetryHit(srcType); // remembers who last hurt the hero (killer stat)
       // Balance: damage taken * 0.9, then +5% (user: +10% harder overall)
@@ -12556,7 +12556,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1202-1432';
+    const BUILD_ID = '1202-1450';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
