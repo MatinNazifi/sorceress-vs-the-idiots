@@ -4171,11 +4171,12 @@ window.ArenaClips = (function () {
     e = vids[id] = { v: v, k: k, id: id, seen: nowS(), playing: false, tr: !!tr, warp: !!warp, drewAt: 0 }; return e;
   }
   function ready(e) { return e && e.v.readyState >= 2 && e.v.videoWidth > 0; }
-  function startLoop(e, m, fromStart) { var v = e.v; if (e.playing) return; e.playing = true; try { if (fromStart) { if (v.currentTime > 0.05) v.currentTime = 0; } else if (m.loop && m.dur) v.currentTime = nowS() % m.dur; } catch (err) { /* not seekable yet */ } var p = v.play(); if (p && p.catch) p.catch(function () { e.playing = false; }); }
+  function bufferedHas(v, t) { try { var b = v.buffered, i; for (i = 0; i < b.length; i++) if (b.start(i) <= t && t <= b.end(i) - 0.1) return true; } catch (err) { /* no buffered */ } return false; }
+  function startLoop(e, m, fromStart) { var v = e.v; if (e.playing) return; e.playing = true; try { if (fromStart) { if (v.currentTime > 0.05 && bufferedHas(v, 0)) v.currentTime = 0; } else if (m.loop && m.dur) { var tgt = nowS() % m.dur; if (bufferedHas(v, tgt)) v.currentTime = tgt; } } catch (err) { /* not seekable yet */ } var p = v.play(); if (p && p.catch) p.catch(function () { e.playing = false; }); }
   function stop(e) { if (e.playing) { try { e.v.pause(); } catch (err) { /* gone */ } e.playing = false; } }
   function dispose(id) { var e = vids[id]; if (!e) return; try { e.v.pause(); e.v.removeAttribute('src'); e.v.load(); if (e.v.parentNode) e.v.parentNode.removeChild(e.v); } catch (err) { /* gone */ } delete vids[id]; }
   function sweep() {   // not drawn for 1.5 s = paused (no decode cost); not drawn for 25 s = the element is released
-    var n = nowS(); for (var id in vids) { var e = vids[id]; if (!e.pre && n - e.seen > 1.5) stop(e); if (!e.pre && n - e.seen > 25 && p1.indexOf(e.k) < 0 && !e.keep) dispose(id); }
+    var n = nowS(); for (var id in vids) { var e = vids[id]; if (!e.pre && n - e.seen > 1.5) stop(e); if (!e.pre && n - e.seen > 25 && p1.indexOf(e.id) < 0 && p1.indexOf(e.k) < 0 && !e.keep) dispose(id); }
   }
   // 0..1 for the start bar: the healthy videos (islands, bridges, pits) are buffered before the run starts. Gives up after 30 s.
   function progress() {
@@ -4183,7 +4184,11 @@ window.ArenaClips = (function () {
     var n = 0, i; for (i = 0; i < p1.length; i++) { var e = vids[p1[i]]; if (e && e.v.readyState >= 3) n++; } return p1.length ? n / p1.length : 1;
   }
   function prefetch() {   // quiet time: every other state of every piece (and its fall clip) starts buffering paused, one per 1.5 s
-    var n = nowS(); if (n < nextPre || !pre.length || progress() < 1) return; nextPre = n + 0.5;   // next state of every piece first (damaged / cracking / warning), then the collapsed loops, then the fall clips
+    var n = nowS(); if (n < nextPre || !pre.length || progress() < 1) return;
+    var i, pe, act = 0, id;
+    for (i = 0; i < p1.length; i++) { pe = vids[p1[i]]; if (pe && pe.v.networkState === 2 && pe.v.readyState < 2) return; }
+    for (id in vids) { pe = vids[id]; if (pe && pe.pre && pe.v.networkState === 2 && pe.v.readyState < 3) { act++; if (act >= 2) return; } }
+    nextPre = n + 0.5;   // next state of every piece first (damaged / cracking / warning), then the collapsed loops, then the fall clips
     var rk = function (q) { return (/^bridge_/.test(q.k) ? 0 : 3) + (q.tr ? 2 : /\|collapsed$/.test(q.k) ? 1 : 0); }, bi = 0, bj;   // Matin 12-01: the bridges collapse first (1:30): ALL their clips (states, collapsed loop, fall clip) load before any other piece, else the fall was skipped
     for (bj = 1; bj < pre.length; bj++) if (rk(pre[bj]) < rk(pre[bi])) bi = bj;
     var it = pre.splice(bi, 1)[0], e = vidFor(it.k, it.tr, it.warp); if (e) { e.pre = true; e.v.pause(); }
@@ -12258,7 +12263,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1202-2154';
+    const BUILD_ID = '1202-2229';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
