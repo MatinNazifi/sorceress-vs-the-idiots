@@ -4174,8 +4174,8 @@ window.ArenaClips = (function () {
     for (id in vids) {
       e = vids[id];
       if (e.started && !e.done) {
-        if (e.v.readyState >= 4 || e.v.networkState === 1 || e.v.error || (e.v.readyState === 0 && n - e.startedAt > 30)) e.done = true;
-        else if (e.v.networkState === 2) act++;
+        if (!e.blobUrl && e.v.readyState === 0 && n - e.startedAt > 60) e.done = true;
+        else act++;
       }
     }
     while (act < MAX_NET && loadQ.length) {
@@ -4183,15 +4183,26 @@ window.ArenaClips = (function () {
       for (j = 1; j < loadQ.length; j++) { var jp = netPrio(loadQ[j]); if (jp < bp || (jp === bp && loadQ[j].seen > loadQ[bi].seen)) { bi = j; bp = jp; } }
       e = loadQ.splice(bi, 1)[0];
       if (!e || e.started || !vids[e.id]) continue;
-      e.started = true; e.startedAt = n; e.v.src = e.url; act++;
+      e.started = true; e.startedAt = n; act++;
+      (function (entry) {
+        fetch(entry.url, entry.ac ? { signal: entry.ac.signal } : undefined)
+          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+          .then(function (b) {
+            if (vids[entry.id] !== entry) return;
+            entry.blobUrl = URL.createObjectURL(b); entry.v.src = entry.blobUrl; entry.done = true; pumpNet();
+          })
+          .catch(function () {
+            if (vids[entry.id] === entry && !entry.done) { entry.v.src = entry.url; entry.done = true; pumpNet(); }
+          });
+      })(e);
     }
   }
   function vidFor(k, tr, warp) {
     var id = (tr ? 'tr:' : warp ? 'w:' : '') + k, e = vids[id], m = tr ? trm && trm[k] : warp ? wm && wm[k] : meta && meta[k]; if (e) return e; if (!m) return null;
     var v = document.createElement('video'); v.muted = true; v.loop = !!m.loop && !tr; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.style.cssText = 'width:64px;height:64px';
     var url = root + (tr ? 'video/' + m.tiers[tier] + '?v=5' + (m.v ? '.' + m.v : '') : warp ? 'warp/' + m.tiers[tier] + '?v=24' + (m.v ? '.' + m.v : '') : 'motion/' + m.tiers[tier] + '?v=5'); host.appendChild(v); perf.loads++;
-    e = vids[id] = { v: v, k: k, id: id, url: url, seen: nowS(), playing: false, tr: !!tr, warp: !!warp, drewAt: 0, pre: false, started: false, done: false, startedAt: 0 };
-    var onNet = function (ev) { if (v.readyState >= 4 || v.networkState === 1 || ev.type === 'error') { e.done = true; pumpNet(); } };
+    e = vids[id] = { v: v, k: k, id: id, url: url, seen: nowS(), playing: false, tr: !!tr, warp: !!warp, drewAt: 0, pre: false, started: false, done: false, startedAt: 0, blobUrl: '', ac: typeof AbortController !== 'undefined' ? new AbortController() : null };
+    var onNet = function (ev) { if (ev.type === 'error') e.done = true; pumpNet(); };
     v.addEventListener('canplaythrough', onNet); v.addEventListener('loadeddata', onNet); v.addEventListener('error', onNet);
     loadQ.push(e); pumpNet(); return e;
   }
@@ -4207,7 +4218,7 @@ window.ArenaClips = (function () {
     e.playing = true; try { if (fromStart) { if (v.currentTime > 0.05 && bufferedHas(v, 0)) v.currentTime = 0; } else if (m.loop && m.dur && v.readyState >= 4) { var tgt = nowS() % m.dur; if (bufferedHas(v, tgt)) v.currentTime = tgt; } } catch (err) { /* not seekable yet */ } var p = v.play(); if (p && p.catch) p.catch(function () { e.playing = false; });
   }
   function stop(e) { if (e.playing) { try { e.v.pause(); } catch (err) { /* gone */ } e.playing = false; } }
-  function dispose(id) { var e = vids[id]; if (!e) return; e.done = true; var qi = loadQ.indexOf(e); if (qi >= 0) loadQ.splice(qi, 1); try { e.v.pause(); e.v.removeAttribute('src'); e.v.load(); if (e.v.parentNode) e.v.parentNode.removeChild(e.v); } catch (err) { /* gone */ } delete vids[id]; }
+  function dispose(id) { var e = vids[id]; if (!e) return; e.done = true; var qi = loadQ.indexOf(e); if (qi >= 0) loadQ.splice(qi, 1); if (e.ac) try { e.ac.abort(); } catch (err) {} try { e.v.pause(); e.v.removeAttribute('src'); e.v.load(); if (e.v.parentNode) e.v.parentNode.removeChild(e.v); } catch (err) { /* gone */ } if (e.blobUrl) try { URL.revokeObjectURL(e.blobUrl); } catch (err) {} e.blobUrl = ''; delete vids[id]; }
   function sweep() {   // not drawn for 1.5 s = paused (no decode cost); not drawn for 25 s = the element is released
     var n = nowS(); for (var id in vids) { var e = vids[id]; if (!e.pre && n - e.seen > 1.5) stop(e); if (!e.pre && n - e.seen > 25 && p1.indexOf(e.id) < 0 && p1.indexOf(e.k) < 0 && !e.keep) dispose(id); } pumpNet();
   }
@@ -4222,8 +4233,8 @@ window.ArenaClips = (function () {
     for (i = 0; i < p1.length; i++) { pe = vids[p1[i]]; if (pe && pe.v.networkState === 2 && pe.v.readyState < 2) return; }
     for (id in vids) {
       pe = vids[id];
-      if (n - t0 < 90 && pe && !pe.pre && pe.v.networkState === 2 && pe.v.readyState < 4) return;
-      if (pe && pe.pre && pe.v.networkState === 2 && pe.v.readyState < 3) { act++; if (act >= 2) return; }
+      if (n - t0 < 90 && pe && !pe.pre && (!pe.done || (pe.v.networkState === 2 && pe.v.readyState < 4))) return;
+      if (pe && pe.pre && !pe.done) { act++; if (act >= 2) return; }
     }
     nextPre = n + 0.5;   // next state of every piece first (damaged / cracking / warning), then the collapsed loops, then the fall clips
     var rk = function (q) { return (/^bridge_/.test(q.k) ? 0 : 3) + (q.tr ? 2 : /\|collapsed$/.test(q.k) ? 1 : 0); }, bi = 0, bj;   // Matin 12-01: the bridges collapse first (1:30): ALL their clips (states, collapsed loop, fall clip) load before any other piece, else the fall was skipped
@@ -12299,7 +12310,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1202-2253';
+    const BUILD_ID = '1202-2257';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
