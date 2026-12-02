@@ -4980,23 +4980,35 @@ window.ArenaClips = (function () {
     let screenFlash = 0;
     let screenRedFlash = 0;
 
-    // Camera with punchy spring kick and shake
+    // Camera with controlled spring kick and damped harmonic shake
     const CAMERA = {
       x: World.start.x,
       y: World.start.y,
       zoom: CAM_ZOOM,
       shake: 0,
+      shakeTime: 0,
+      shakePhaseX: 0,
+      shakePhaseY: 0,
+      lastRenderTime: 0,
       kickX: 0,
       kickY: 0
     };
 
     function kickCamera(kx, ky) {
-      CAMERA.kickX = Math.max(-28, Math.min(28, CAMERA.kickX + kx));
-      CAMERA.kickY = Math.max(-28, Math.min(28, CAMERA.kickY + ky));
+      CAMERA.kickX = Math.max(-12, Math.min(12, CAMERA.kickX + kx * 0.5));
+      CAMERA.kickY = Math.max(-12, Math.min(12, CAMERA.kickY + ky * 0.5));
     }
 
     function addShake(amount) {
-      CAMERA.shake = Math.min(24, CAMERA.shake + amount);
+      const target = Math.min(8, Math.max(0, amount) * 0.3);
+      if (target <= 0) return;
+      if (target > CAMERA.shake) {
+        CAMERA.shake = target;
+        CAMERA.shakePhaseX = Math.random() * Math.PI * 2;
+        CAMERA.shakePhaseY = Math.random() * Math.PI * 2;
+      } else {
+        CAMERA.shake = Math.max(CAMERA.shake, Math.min(target * 1.35, CAMERA.shake + target * 0.1));
+      }
     }
 
     // Hero Object
@@ -9090,16 +9102,26 @@ if (metaFx.regen > 0 && hero.hp > 0) hero.hp = Math.min(hero.maxHp, hero.hp + me
       ctx.save();
       ctx.scale(dpr, dpr);
 
+      const _now = performance.now();
+      const rdt = CAMERA.lastRenderTime ? Math.min(0.05, (_now - CAMERA.lastRenderTime) * 0.001) : 1 / 60;
+      CAMERA.lastRenderTime = _now;
+
       let shakeOffsetX = 0;
       let shakeOffsetY = 0;
-      if (CAMERA.shake > 0) {
-        shakeOffsetX = (Math.random() - 0.5) * CAMERA.shake;
-        shakeOffsetY = (Math.random() - 0.5) * CAMERA.shake;
-        CAMERA.shake = Math.max(0, CAMERA.shake - 0.8);
+      if (CAMERA.shake > 0.05) {
+        CAMERA.shakeTime += rdt;
+        const st = CAMERA.shakeTime;
+        shakeOffsetX = (Math.sin(st * 52 + CAMERA.shakePhaseX) * 0.72 + Math.sin(st * 89 + CAMERA.shakePhaseX * 1.7) * 0.28) * CAMERA.shake;
+        shakeOffsetY = (Math.sin(st * 47 + CAMERA.shakePhaseY) * 0.72 + Math.sin(st * 83 + CAMERA.shakePhaseY * 1.9) * 0.28) * CAMERA.shake;
+        CAMERA.shake *= Math.exp(-12 * rdt);
+        if (CAMERA.shake < 0.05) CAMERA.shake = 0;
+      } else {
+        CAMERA.shake = 0;
       }
 
-      CAMERA.kickX *= 0.82;
-      CAMERA.kickY *= 0.82;
+      const kickDecay = Math.exp(-14 * rdt);
+      CAMERA.kickX *= kickDecay;
+      CAMERA.kickY *= kickDecay;
       if (Math.abs(CAMERA.kickX) < 0.1) CAMERA.kickX = 0;
       if (Math.abs(CAMERA.kickY) < 0.1) CAMERA.kickY = 0;
 
@@ -12534,7 +12556,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1202-1410';
+    const BUILD_ID = '1202-1432';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
