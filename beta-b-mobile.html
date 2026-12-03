@@ -4341,7 +4341,7 @@ window.ArenaClips = (function () {
   function vidFor(k, tr, warp) {
     var id = (tr ? 'tr:' : warp ? 'w:' : '') + k, e = vids[id], m = tr ? trm && trm[k] : warp ? wm && wm[k] : meta && meta[k]; if (e) return e; if (!m) return null;
     var v = document.createElement('video'); v.muted = true; v.loop = !!m.loop && !tr; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.style.cssText = 'width:64px;height:64px';
-    var url = root + (tr ? 'video/' + m.tiers[tier] + '?v=6' + (m.v ? '.' + m.v : '') : warp ? 'warp/' + m.tiers[tier] + '?v=27' + (m.v ? '.' + m.v : '') : 'motion/' + m.tiers[tier] + '?v=5'); host.appendChild(v); perf.loads++;
+    var url = root + (tr ? 'video/' + m.tiers[tier] + '?v=7' + (m.v ? '.' + m.v : '') : warp ? 'warp/' + m.tiers[tier] + '?v=28' + (m.v ? '.' + m.v : '') : 'motion/' + m.tiers[tier] + '?v=5'); host.appendChild(v); perf.loads++;
     e = vids[id] = { v: v, k: k, id: id, url: url, seen: nowS(), playing: false, tr: !!tr, warp: !!warp, drewAt: 0, pre: false, started: false, done: false, startedAt: 0, lastByteAt: 0, blobUrl: '', retried: false, timedOut: false, ac: typeof AbortController !== 'undefined' ? new AbortController() : null };
     var onNet = function (ev) { if (ev.type === 'error') e.done = true; pumpNet(); };
     v.addEventListener('canplaythrough', onNet); v.addEventListener('loadeddata', onNet); v.addEventListener('error', onNet);
@@ -4529,8 +4529,8 @@ window.ArenaClips = (function () {
     host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1'; document.body.appendChild(host);
     fetch(root + 'motion/clips3.json?v=8').then(function (r) { return r.json(); }).then(function (m) {
       var after = function () { meta = m; var ks = Object.keys(meta); if (wm) for (var wk in wm) if (!meta[wk] && !wm[wk].env && !wm[wk].torch && !wm[wk].gate) ks.push(wk); ks.sort(function (a, b) { return (/^bridge_/.test(a) ? 0 : 1) - (/^bridge_/.test(b) ? 0 : 1); }); for (var i = 0; i < ks.length; i++) { var q = ks[i], m0 = meta[q] || (wm && wm[q]); if (!m0 || m0.env || m0.torch || m0.gate) continue; var w = wm && wm[q]; if (/\|healthy$/.test(q)) { p1.push(w ? 'w:' + q : q); vidFor(q, false, !!w); } else pre.push({ k: q, tr: false, warp: !!w }); } };
-      if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=40').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
-      if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=15').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|trh?$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
+      if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=41').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
+      if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=16').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|trh?$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
     }).catch(function () { meta = null; ON = false; });
   }
   return { ripplePosts: function (m, st) { var mm = wm && wm[m + '|' + (st === 'collapsed_all' ? 'collapsed' : st)]; return mm && mm.rip ? { rx: mm.rx, ry: mm.ry, pts: mm.rip } : null; }, gateClose: function () { if (!gateT) gateT = nowS(); }, gatePre: function () { gatePreOn = true; }, init: init, draw: draw, covers: covers, replaces: replaces, bridgeFrame: bridgeFrame, adjFor: adjFor, adjPlace: adjPlace, progress: progress, isOff: function () { return off || !ON; }, tier: function () { return tier; },
@@ -12739,7 +12739,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1203-2343';
+    const BUILD_ID = '1204-0032';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
