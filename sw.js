@@ -1,7 +1,7 @@
 /* sw.js - beta pages only (registered from beta-b*.html). Caches the art, clips and sounds so every visit after the first one downloads nothing.
    Freshness: sprites-manifest.json (path -> content hash, written by make_sw_manifest.py on every deploy) is fetched first on each page load; any cached file whose hash changed is dropped,
    so a new build never shows old art. Pages themselves (html) are never cached here. */
-const CACHE = 'sorceress-assets-v1', MANI = 'sprites-manifest.json', STORED = '/__stored_manifest__';
+const CACHE = 'sorceress-assets-v2', MANI = 'sprites-manifest.json', STORED = '/__stored_manifest__';
 let manifestReady = null;
 function syncManifest() {
   const ac = new AbortController(); setTimeout(() => ac.abort(), 4000);   // never hang on a slow link
@@ -13,7 +13,7 @@ function syncManifest() {
   }).catch(() => {});
 }
 self.addEventListener('install', e => { self.skipWaiting(); });
-self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('message', e => { if (e.data === 'sync') manifestReady = syncManifest(); });
 self.addEventListener('fetch', e => {
   const req = e.request, u = new URL(req.url);
