@@ -3515,18 +3515,22 @@ window.ArenaArt6 = (function () {
     return isCr ? 3 : 0;   // 3 = the crypt's floor
   }
   // HD upgrade (big desktop screens only, GFX_HD): after the standard art is on screen, the 2x sharper copy of each layer is fetched in the background and swapped in as it lands
+  function verQs(file) {
+    if (/^bridge_(left|right)_front__(on|damaged)\.webp$/.test(file)) return '?v=8';
+    return file.indexOf('crypt_over') === 0 ? '?v=6' : file === 'bridge_left__collapsed.webp' ? '?v=6' : file === 'environment__healthy.webp' ? '?v=7' : '?v=4';
+  }
   function loadHD() {
     var hdBase = base.replace(/v6w\/$/, 'v6hd/'), q = data.layers.slice().sort(function (a, b) { return a.z - b.z; }), i = 0;
     (function next() {
       if (i >= q.length) { if (ok) buildCanvases(); return; } var l = q[i++], im = new Image();
-      im.onload = function () { imgs[l.file] = im; next(); }; im.onerror = next; im.src = hdBase + l.file + (l.file.indexOf('crypt_over') === 0 ? '?v=6' : l.file === 'bridge_left__collapsed.webp' ? '?v=6' : l.file === 'environment__healthy.webp' ? '?v=7' : '?v=4');
+      im.onload = function () { imgs[l.file] = im; next(); }; im.onerror = next; im.src = hdBase + l.file + verQs(l.file);
     })();
   }
   var loadT0 = 0;   // 2026-11-28: the start bar never waits more than 25 s in total (Matin: stuck on loading at ~96%: videos and 4x tiles shared one connection)
   function load(baseUrl) {
     loadT0 = performance.now();
     base = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
-    return Promise.all([fetch(base + 'art6.json?v=5').then(function (r) { return r.json(); }), fetch('sprites/arena/v5/art5.json').then(function (r) { return r.json(); })])
+    return Promise.all([fetch(base + 'art6.json?v=6').then(function (r) { return r.json(); }), fetch('sprites/arena/v5/art5.json').then(function (r) { return r.json(); })])
       .then(function (a) {
         loadDoor(); noWaveImg = new Image(); noWaveImg.src = base + 'bridge_left_nowave.png?v=1'; if (typeof ArenaFx6 !== 'undefined') ArenaFx6.init(base); if (typeof ArenaClips !== 'undefined') ArenaClips.init(base); data = a[0]; data.layers.sort(function (p, q) { return p.z - q.z; }); fit = a[1].fit; reset(); // back to front by z: the crypt front wall (z 15) sits BEHIND the platform
         data.layers.forEach(function (l) { byKey[l.module + '|' + l.state] = l; });
@@ -3536,12 +3540,12 @@ window.ArenaArt6 = (function () {
         return Promise.all(core.map(function (l) { return new Promise(function (r) { var im = img(l.file); if (im.complete && im.naturalWidth) r(); else { im.onload = r; im.onerror = r; } }); })).then(function () { buildWalk(); buildFeet(); buildBands(); ok = true; if (typeof loadOmniStrips === 'function') loadOmniStrips(); if (GFX_HD) setTimeout(loadHD, 2500); /* the quick 2x sharp art always comes first (4.4 MB); the 4x tiles refine it later */ if (GFX_ULTRA) setTimeout(loadUltra, 3000); });
       }).catch(function () { ok = false; });
   }
-  function img(file) { var im = imgs[file]; if (!im) { im = imgs[file] = new Image(); im.src = base + file + (file.indexOf('crypt_over') === 0 ? '?v=6' : file === 'bridge_left__collapsed.webp' ? '?v=6' : file === 'environment__healthy.webp' ? '?v=7' : '?v=4'); } return im; }
+  function img(file) { var im = imgs[file]; if (!im) { im = imgs[file] = new Image(); im.src = base + file + verQs(file); } return im; }
   // ULTRA TILES (4K): each layer is cut into 1024 px tiles at 4x (build_art6_ultra.py); only the tiles on screen are fetched/decoded (LRU, max TILE_CAP). While a tile is missing the 2x/standard image fills in.
   var ultra = null, tiles = {}, tileQ = [], tileBusy = 0, tileTick = 0, TILE_CAP = 190, PRE = 420, promoteQ = [], promoteTick = 0, frameId = 0, ultraOn = true, lastFt = 0, ftEma = 16, slowMs = 0, ftRing = new Array(120).fill(16), ftI = 0, ftMed = 16;
   function loadUltra() {
     ultraT0 = nowS();
-    fetch('sprites/arena/v6u/art6u.json?v=2').then(function (r) { return r.json(); }).then(function (u) { ultra = u; }).catch(function () { ultra = null; });
+    fetch('sprites/arena/v6u/art6u.json?v=3').then(function (r) { return r.json(); }).then(function (u) { ultra = u; }).catch(function () { ultra = null; });
   }
   function tileImg(name) {
     var e = tiles[name];
@@ -3639,10 +3643,9 @@ window.ArenaArt6 = (function () {
         var sb = new Array(n).fill(-1), th = new Array(n).fill(0), px, py, j, run, post = [], cl = [], ct = new Array(n).fill(-1), u; var rp = [];
         for (px = 0; px < w; px++) { run = 0; j = (px / SW) | 0; for (py = 0; py < h; py++) { if (L.lab[py * w + px] === k) { run++; if (run > th[j]) th[j] = run; if (py > sb[j]) sb[j] = py; } else run = 0; } }
         for (j = 0; j < n; j++) if (sb[j] >= 0 && th[j] >= 28) { if (post.length && post[post.length - 1] === j - 1) cl[cl.length - 1].push(j); else cl.push([j]); post.push(j); }
-        cl.forEach(function (g) {   // one post: its foot = its lowest pixel; contact = foot, or DECK higher when it stands in the water
-          var foot = 0, cx = l.x + ((g[0] + g[g.length - 1] + 1) / 2) * SW, deck = false, o; g.forEach(function (jj) { if (sb[jj] > foot) foot = sb[jj]; });
-          for (o = 3; o <= 15 && !deck; o += 6) deck = baseSolid(b, cx, l.y + foot + o);
-          g.forEach(function (jj) { ct[jj] = foot - (deck ? 0 : DECK); }); var bx = 0, bn = 0, rr, xx, c0 = ((g[0] + g[g.length - 1] + 1) / 2) * SW, lo, hi;   /* the pillar's FOOT centre = the middle of its pixels in the bottom 4 rows (the column-group centre was up to 16 units off: Matin, one ripple badly placed) */
+        cl.forEach(function (g) {   // one post: its foot = its lowest pixel; every bridge_front post sits along the outer edge so contact = foot
+          var foot = 0, cx = l.x + ((g[0] + g[g.length - 1] + 1) / 2) * SW; g.forEach(function (jj) { if (sb[jj] > foot) foot = sb[jj]; });
+          g.forEach(function (jj) { ct[jj] = foot; }); var bx = 0, bn = 0, rr, xx, c0 = ((g[0] + g[g.length - 1] + 1) / 2) * SW, lo, hi;   /* the pillar's FOOT centre = the middle of its pixels in the bottom 4 rows (the column-group centre was up to 16 units off: Matin, one ripple badly placed) */
           for (rr = foot - 3; rr <= foot; rr++) { lo = -1; hi = -1; for (xx = Math.max(0, c0 - 45) | 0; xx < Math.min(w, c0 + 45); xx++) if (L.lab[rr * w + xx] === k) { if (lo < 0) lo = xx; hi = xx; } if (lo >= 0) { bx += (lo + hi) / 2; bn++; } }
           var cxb = bn ? l.x + bx / bn : cx, yb = foot, qq; for (qq = 0; qq < 70 && baseSolid(b, cxb, l.y + foot + qq); qq++) yb = foot + qq; var pp = { x: cxb, y: l.y + yb - 2, water: true, ph: (cxb * 0.0137) % 1 }; rp.push(pp); lp.push(pp);   /* the ripple sits at the bottom of the pillar in the BASE bridge art; a post with planks at its side (wide below the foot) stands on the deck: no ripple. The old test (is there anything below the foot) said 'deck' for all 17 posts, so no ripple was ever drawn (Matin: no wave at the pillars). Tested on the art: left 7 of 9 posts, right 6 of 8 */
         });
@@ -3798,7 +3801,7 @@ window.ArenaArt6 = (function () {
     if (!runs) return;
     for (r = 0; r < runs.length; r++) {
       run = runs[r]; e = run.e; if (cur[e.l.module] !== e.l.state || !e.cv) continue;
-      if (/_front$/.test(e.l.module) && typeof ArenaClips !== 'undefined') { var fbm = e.l.module.replace(/_front$/, ''); if (!ArenaClips.bridgeFrame(fbm, cur[fbm]) && ArenaClips.replaces({ module: fbm, state: cur[fbm] })) continue; }   /* live bridge video refills front post/rope bands in refreshFront(); only skip if no active video frame is ready */
+      if (/_front$/.test(e.l.module) && typeof ArenaClips !== 'undefined') { var fbm = e.l.module.replace(/_front$/, ''); if (!e.mk && !ArenaClips.bridgeFrame(fbm, cur[fbm]) && ArenaClips.replaces({ module: fbm, state: cur[fbm] })) continue; }   /* live bridge video refills front post/rope bands in refreshFront(); once video-backed (e.mk) never vanish on a transient null frame */
       refreshFront(e);
       b = runBox(v, run, a[0], a[1]); if (b.x + b.w < 0 || b.x > v.W || b.y + b.h < 0 || b.y > v.H) continue;
       if (DBGPOSTS) { ctx.save(); ctx.strokeStyle = 'rgba(255,40,40,0.95)'; ctx.lineWidth = 3; cy = b.y + e.ct[run.a] * b.sc; ctx.beginPath(); ctx.moveTo(b.x, cy); ctx.lineTo(b.x + b.w, cy); ctx.stroke(); ctx.restore(); }   // ?posts=1: where the game puts this part's contact depth
@@ -12393,7 +12396,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1205-1425';
+    const BUILD_ID = '1205-1528';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
