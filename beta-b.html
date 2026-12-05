@@ -3426,7 +3426,7 @@ window.ArenaArt5 = (function () {
    The hub (main) has three zones: the first hub side to fall = damaged, the second and third = collapsed. */
 window.ArenaArt6 = (function () {
   'use strict';
-  var data = null, base = '', fit = null, ok = false, imgs = {}, byKey = {}, noWaveImg = null;
+  var data = null, base = '', fit = null, ok = false, imgs = {}, byKey = {}, noWaveImg = null, swampBatImg = null;
   var cryptInside = false, rbT = 0, want = {}, cur = {}, prev = {}, t0 = {}, dur = {}, pend = {}, hubFallen = 0, forced = false;
   var HEALTHY = { environment: 'healthy', crypt_floor_walls: 'closed', crypt_over: 'closed', crypt_wall_front: 'closed', boss_door: 'locked', left: 'healthy', main: 'healthy', right: 'healthy', front: 'healthy',
     bridge_left: 'healthy', bridge_right: 'healthy', pit_1: 'healthy', pit_2: 'healthy', pit_3: 'healthy', pit_4: 'healthy', bridge_left_front: 'on', bridge_right_front: 'on' };
@@ -3532,7 +3532,7 @@ window.ArenaArt6 = (function () {
     base = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
     return Promise.all([fetch(base + 'art6.json?v=6').then(function (r) { return r.json(); }), fetch('sprites/arena/v5/art5.json').then(function (r) { return r.json(); })])
       .then(function (a) {
-        loadDoor(); noWaveImg = new Image(); noWaveImg.src = base + 'bridge_left_nowave.png?v=1'; if (typeof ArenaFx6 !== 'undefined') ArenaFx6.init(base); if (typeof ArenaClips !== 'undefined') ArenaClips.init(base); data = a[0]; data.layers.sort(function (p, q) { return p.z - q.z; }); fit = a[1].fit; reset(); // back to front by z: the crypt front wall (z 15) sits BEHIND the platform
+        loadDoor(); noWaveImg = new Image(); noWaveImg.src = base + 'bridge_left_nowave.png?v=1'; swampBatImg = new Image(); swampBatImg.src = base + 'swamp_bat.png?v=1'; if (typeof ArenaFx6 !== 'undefined') ArenaFx6.init(base); if (typeof ArenaClips !== 'undefined') ArenaClips.init(base); data = a[0]; data.layers.sort(function (p, q) { return p.z - q.z; }); fit = a[1].fit; reset(); // back to front by z: the crypt front wall (z 15) sits BEHIND the platform
         data.layers.forEach(function (l) { byKey[l.module + '|' + l.state] = l; });
         // ready only when the healthy-state layers are decoded: until then the grey-box floor stays (a black map while 17 MB loaded was the bug); the other states load in the background
         var core = data.layers.filter(function (l) { return HEALTHY[l.module] === l.state; });
@@ -3837,6 +3837,14 @@ window.ArenaArt6 = (function () {
         }
       }
       if (l.module === 'environment' && !front && !rippleOff) { try { drawRipples(ctx, v, ax, ay, t); } catch (err) { rippleOff = true; if (window.console) console.warn('ripples off:', err); } }   /* Matin: the ripples are WATER: drawn right after the swamp plate (and its region clips), BEFORE every bridge / island layer, so the art, posts and ropes cover them. A code effect must never break the frame. */
+      if (l.module === 'environment' && !front && swampBatImg && swampBatImg.complete && swampBatImg.naturalWidth) {
+        var batW = 112, batH = Math.round(batW * swampBatImg.naturalHeight / swampBatImg.naturalWidth);
+        var bS = Math.sin(t * 2.15), bW = Math.sin(t * 0.85), bx = 1055 + bW * 12, by = 92 + bS * 6, brot = bW * 0.055;
+        var sr = fxPlace(bx - 30, 196, 60, 18);
+        if (sr) { ctx.save(); ctx.fillStyle = 'rgba(10,18,16,0.28)'; ctx.beginPath(); ctx.ellipse(sr.X + sr.sw * 0.5, sr.Y + sr.sh * 0.5, sr.sw * (0.46 - 0.04 * bS), sr.sh * 0.42, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+        var br = fxPlace(bx - batW * 0.5, by - batH * 0.5, batW, batH);
+        if (br) { ctx.save(); ctx.translate(br.X + br.sw * 0.5, br.Y + br.sh * 0.5); ctx.rotate(brot); ctx.drawImage(swampBatImg, -br.sw * 0.5, -br.sh * 0.5, br.sw, br.sh); ctx.restore(); }
+      }
     }
   }
   /* ArenaFx6 hook (2026-11-27): converts a level-canvas rectangle to screen px with the SAME formula as drawLayer; the frame's view is stored by drawPass */
@@ -4263,7 +4271,7 @@ window.ArenaClips = (function () {
   function vidFor(k, tr, warp) {
     var id = (tr ? 'tr:' : warp ? 'w:' : '') + k, e = vids[id], m = tr ? trm && trm[k] : warp ? wm && wm[k] : meta && meta[k]; if (e) return e; if (!m) return null;
     var v = document.createElement('video'); v.muted = true; v.loop = !!m.loop && !tr; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.style.cssText = 'width:64px;height:64px';
-    var url = root + (tr ? 'video/' + m.tiers[tier] + '?v=8' + (m.v ? '.' + m.v : '') : warp ? 'warp/' + m.tiers[tier] + '?v=28' + (m.v ? '.' + m.v : '') : 'motion/' + m.tiers[tier] + '?v=6'); host.appendChild(v); perf.loads++;
+    var url = root + (tr ? 'video/' + m.tiers[tier] + '?v=8' + (m.v ? '.' + m.v : '') : warp ? 'warp/' + m.tiers[tier] + '?v=28' + (m.v ? '.' + m.v : '') : 'motion/' + m.tiers[tier] + '?v=7'); host.appendChild(v); perf.loads++;
     e = vids[id] = { v: v, k: k, id: id, url: url, seen: nowS(), playing: false, tr: !!tr, warp: !!warp, drewAt: 0, pre: false, started: false, done: false, startedAt: 0, lastByteAt: 0, blobUrl: '', retried: false, timedOut: false, ac: typeof AbortController !== 'undefined' ? new AbortController() : null };
     var onNet = function (ev) { if (ev.type === 'error') e.done = true; pumpNet(); };
     v.addEventListener('canplaythrough', onNet); v.addEventListener('loadeddata', onNet); v.addEventListener('error', onNet);
@@ -4450,7 +4458,7 @@ window.ArenaClips = (function () {
   function init(baseUrl) {
     root = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/'; t0 = nowS(); if (!ON) return;
     host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1'; document.body.appendChild(host);
-    fetch(root + 'motion/clips3.json?v=9').then(function (r) { return r.json(); }).then(function (m) {
+    fetch(root + 'motion/clips3.json?v=10').then(function (r) { return r.json(); }).then(function (m) {
       var after = function () { meta = m; var ks = Object.keys(meta); if (wm) for (var wk in wm) if (!meta[wk] && !wm[wk].env && !wm[wk].torch && !wm[wk].gate) ks.push(wk); ks.sort(function (a, b) { return (/^bridge_/.test(a) ? 0 : 1) - (/^bridge_/.test(b) ? 0 : 1); }); for (var i = 0; i < ks.length; i++) { var q = ks[i], m0 = meta[q] || (wm && wm[q]); if (!m0 || m0.env || m0.torch || m0.gate) continue; var w = wm && wm[q]; if (/\|healthy$/.test(q)) { p1.push(w ? 'w:' + q : q); vidFor(q, false, !!w); } else pre.push({ k: q, tr: false, warp: !!w }); } };
       if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=44').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
       if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=19').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|trh?$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
@@ -12396,7 +12404,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1205-1648';
+    const BUILD_ID = '1205-1741';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
