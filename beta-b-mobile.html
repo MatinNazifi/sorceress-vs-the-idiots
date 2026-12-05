@@ -3613,7 +3613,7 @@ window.ArenaArt6 = (function () {
     base = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
     return Promise.all([fetch(base + 'art6.json?v=6').then(function (r) { return r.json(); }), fetch('sprites/arena/v5/art5.json').then(function (r) { return r.json(); })])
       .then(function (a) {
-        loadDoor(); noWaveImg = new Image(); noWaveImg.src = base + 'bridge_left_nowave.png?v=1'; swampBatImg = new Image(); swampBatImg.src = base + 'swamp_bat.png?v=1'; if (typeof ArenaFx6 !== 'undefined') ArenaFx6.init(base); if (typeof ArenaClips !== 'undefined') ArenaClips.init(base); data = a[0]; data.layers.sort(function (p, q) { return p.z - q.z; }); fit = a[1].fit; reset(); // back to front by z: the crypt front wall (z 15) sits BEHIND the platform
+        loadDoor(); noWaveImg = new Image(); noWaveImg.src = base + 'bridge_left_nowave.png?v=1'; swampBatImg = new Image(); swampBatImg.src = base + 'swamp_bat_strip.webp?v=1'; if (typeof ArenaFx6 !== 'undefined') ArenaFx6.init(base); if (typeof ArenaClips !== 'undefined') ArenaClips.init(base); data = a[0]; data.layers.sort(function (p, q) { return p.z - q.z; }); fit = a[1].fit; reset(); // back to front by z: the crypt front wall (z 15) sits BEHIND the platform
         data.layers.forEach(function (l) { byKey[l.module + '|' + l.state] = l; });
         // ready only when the healthy-state layers are decoded: until then the grey-box floor stays (a black map while 17 MB loaded was the bug); the other states load in the background
         var core = data.layers.filter(function (l) { return HEALTHY[l.module] === l.state; });
@@ -3919,12 +3919,13 @@ window.ArenaArt6 = (function () {
       }
       if (l.module === 'environment' && !front && !rippleOff) { try { drawRipples(ctx, v, ax, ay, t); } catch (err) { rippleOff = true; if (window.console) console.warn('ripples off:', err); } }   /* Matin: the ripples are WATER: drawn right after the swamp plate (and its region clips), BEFORE every bridge / island layer, so the art, posts and ropes cover them. A code effect must never break the frame. */
       if (l.module === 'environment' && !front && swampBatImg && swampBatImg.complete && swampBatImg.naturalWidth) {
-        var batW = 112, batH = Math.round(batW * swampBatImg.naturalHeight / swampBatImg.naturalWidth);
-        var bS = Math.sin(t * 2.15), bW = Math.sin(t * 0.85), bx = 1055 + bW * 12, by = 92 + bS * 6, brot = bW * 0.055;
-        var sr = fxPlace(bx - 30, 196, 60, 18);
+        var fw = swampBatImg.naturalWidth / 16, fh = swampBatImg.naturalHeight, batH = 82, batW = Math.round(batH * fw / fh);
+        var bS = Math.sin(t * 1.5), bW = Math.sin(t * 0.75), bx = 1055 + bW * 12, by = 94 + bS * 4, brot = bW * 0.045;
+        var fi = Math.floor((((t % 1.333) + 1.333) % 1.333) / 1.333 * 16) % 16;
+        var sr = fxPlace(bx - 20, 168, 40, 12);
         if (sr) { ctx.save(); ctx.fillStyle = 'rgba(10,18,16,0.28)'; ctx.beginPath(); ctx.ellipse(sr.X + sr.sw * 0.5, sr.Y + sr.sh * 0.5, sr.sw * (0.46 - 0.04 * bS), sr.sh * 0.42, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
         var br = fxPlace(bx - batW * 0.5, by - batH * 0.5, batW, batH);
-        if (br) { ctx.save(); ctx.translate(br.X + br.sw * 0.5, br.Y + br.sh * 0.5); ctx.rotate(brot); ctx.drawImage(swampBatImg, -br.sw * 0.5, -br.sh * 0.5, br.sw, br.sh); ctx.restore(); }
+        if (br) { ctx.save(); ctx.translate(br.X + br.sw * 0.5, br.Y + br.sh * 0.5); ctx.rotate(brot); ctx.drawImage(swampBatImg, fi * fw, 0, fw, fh, -br.sw * 0.5, -br.sh * 0.5, br.sw, br.sh); ctx.restore(); }
       }
     }
   }
@@ -12751,7 +12752,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1205-1741';
+    const BUILD_ID = '1205-1807';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
