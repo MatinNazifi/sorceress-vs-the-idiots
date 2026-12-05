@@ -4272,7 +4272,7 @@ window.ArenaClips = (function () {
   }
   var tier = pickTier(), meta = null, wm = null, trm = null, root = '', host = null, vids = {}, p1 = [], pre = [], loadQ = [], MAX_NET = 2, off = false, t0 = 0, frame = 0, nextPre = 0, lastChange = 0, hitches = [], lastT = 0;
   var perf = { ms: 0, max: 0, n: 0, loads: 0, evict: 0 }, gateT = 0, gatePreOn = false;
-  var curId = {}, prevId = {}, lastMM = {}, heldAt = {}, trAt = {}, trUsed = {}, XFADE = 1.0;   // Matin 11-29: the still picture must never show where a clip exists: the clip of the current state stays resident, the previous clip is held / cross-faded until the new one is ready
+  var curId = {}, prevId = {}, lastMM = {}, lastLX = {}, lastLY = {}, heldAt = {}, trAt = {}, trUsed = {}, XFADE = 1.0;   // Matin 11-29: the still picture must never show where a clip exists: the clip of the current state stays resident, the previous clip is held / cross-faded until the new one is ready
   function nowS() { return performance.now() / 1000; }
   function now30() { return nowS() - t0 > 25; }
   function netPrio(e) {
@@ -4341,7 +4341,7 @@ window.ArenaClips = (function () {
   function vidFor(k, tr, warp) {
     var id = (tr ? 'tr:' : warp ? 'w:' : '') + k, e = vids[id], m = tr ? trm && trm[k] : warp ? wm && wm[k] : meta && meta[k]; if (e) return e; if (!m) return null;
     var v = document.createElement('video'); v.muted = true; v.loop = !!m.loop && !tr; v.preload = 'auto'; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.style.cssText = 'width:64px;height:64px';
-    var url = root + (tr ? 'video/' + m.tiers[tier] + '?v=7' + (m.v ? '.' + m.v : '') : warp ? 'warp/' + m.tiers[tier] + '?v=28' + (m.v ? '.' + m.v : '') : 'motion/' + m.tiers[tier] + '?v=5'); host.appendChild(v); perf.loads++;
+    var url = root + (tr ? 'video/' + m.tiers[tier] + '?v=8' + (m.v ? '.' + m.v : '') : warp ? 'warp/' + m.tiers[tier] + '?v=28' + (m.v ? '.' + m.v : '') : 'motion/' + m.tiers[tier] + '?v=5'); host.appendChild(v); perf.loads++;
     e = vids[id] = { v: v, k: k, id: id, url: url, seen: nowS(), playing: false, tr: !!tr, warp: !!warp, drewAt: 0, pre: false, started: false, done: false, startedAt: 0, lastByteAt: 0, blobUrl: '', retried: false, timedOut: false, ac: typeof AbortController !== 'undefined' ? new AbortController() : null };
     var onNet = function (ev) { if (ev.type === 'error') e.done = true; pumpNet(); };
     v.addEventListener('canplaythrough', onNet); v.addEventListener('loadeddata', onNet); v.addEventListener('error', onNet);
@@ -4486,14 +4486,15 @@ window.ArenaClips = (function () {
       var ne = vidFor(k, false, !!wmm); if (ne) { ne.seen = now; ne.pre = true; }
       if (ready(te)) {
         if (!te.fired) { te.fired = true; te.v.loop = false; te.v.playbackRate = Math.min(8, Math.max(1, tm.dur / TR_DUR)); if (te.v.currentTime > 0.05) te.v.currentTime = 0; var pp = te.v.play(); if (pp && pp.catch) pp.catch(function () { /* blocked */ }); te.playing = true; }
-        if (te.v.ended && ne && ready(ne)) {
+        if (!te.v.seeking && te.v.ended && ne && ready(ne)) {
           trUsed[m] = true;
         } else {
           r = place(l.x + tm.rx, l.y + tm.ry, tm.rw, tm.rh); if (r) { trUsed[m] = true; setBridge(m, te.v, tm, now); ctx.drawImage(te.v, r.X, r.Y, r.sw, r.sh); }   // Matin 12-01: the transition clip is the animation itself, no fade in/out
           return;
         }
       } else if (!trUsed[m] && pe && pm && ready(pe)) {   // the fall clip is still loading: the last state keeps moving, never the still
-        r = place(l.x + pm.rx, l.y + pm.ry, pm.rw, pm.rh); if (r) { startLoop(pe, pm); pe.drewAt = now; heldAt[m] = now; setBridge(m, pe.v, pm, now); ctx.drawImage(pe.v, r.X, r.Y, r.sw, r.sh); }
+        var px = lastLX[prevId[m]] !== undefined ? lastLX[prevId[m]] : l.x, py = lastLY[prevId[m]] !== undefined ? lastLY[prevId[m]] : l.y;
+        r = place(px + pm.rx, py + pm.ry, pm.rw, pm.rh); if (r) { startLoop(pe, pm); pe.drewAt = now; heldAt[m] = now; setBridge(m, pe.v, pm, now); ctx.drawImage(pe.v, r.X, r.Y, r.sw, r.sh); }
         return;
       } else {
         return;
@@ -4503,9 +4504,9 @@ window.ArenaClips = (function () {
     var fade = 1;   // Matin 12-01: no fade after the transition clip, the loop takes over directly
     r = place(l.x + mm.rx, l.y + mm.ry, mm.rw, mm.rh); e = vidFor(k, false, !!wmm); e.seen = now; e.pre = false; e.keep = true; if (!e.started) pumpNet(); if (!r) return;
     if (ready(e)) {
-      startLoop(e, mm, trUsed[m]); if (!e.v.seeking) { trUsed[m] = false; prevId[m] = null; } lastMM[cid] = mm; if (e.t1 === undefined) e.t1 = now;
+      startLoop(e, mm, trUsed[m]); if (!e.v.seeking) { trUsed[m] = false; prevId[m] = null; } lastMM[cid] = mm; lastLX[cid] = l.x; lastLY[cid] = l.y; if (e.t1 === undefined) e.t1 = now;
       var xa = 1;   // Matin 12-01: no cross-fade between state clips (continuous animation, hard hand-over)   // Matin 11-29: no transition clip between healthy / damaged: the old loop keeps moving under the new one while it fades in
-      if (wmm && xa < 1 && pe && pm && ready(pe)) { var pr = place(l.x + pm.rx, l.y + pm.ry, pm.rw, pm.rh); if (pr) { startLoop(pe, pm); pe.drewAt = now; heldAt[m] = now; ctx.globalAlpha = Math.min(1, p) * Math.min(1, fade); ctx.drawImage(pe.v, pr.X, pr.Y, pr.sw, pr.sh); ctx.globalAlpha = 1; } }
+      if (wmm && xa < 1 && pe && pm && ready(pe)) { var px2 = lastLX[prevId[m]] !== undefined ? lastLX[prevId[m]] : l.x, py2 = lastLY[prevId[m]] !== undefined ? lastLY[prevId[m]] : l.y, pr = place(px2 + pm.rx, py2 + pm.ry, pm.rw, pm.rh); if (pr) { startLoop(pe, pm); pe.drewAt = now; heldAt[m] = now; ctx.globalAlpha = Math.min(1, p) * Math.min(1, fade); ctx.drawImage(pe.v, pr.X, pr.Y, pr.sw, pr.sh); ctx.globalAlpha = 1; } }
       if (wmm) { e.drewAt = now; setBridge(m, e.v, wmm, now); ctx.globalAlpha = Math.min(1, p) * Math.min(1, fade) * xa; ctx.drawImage(e.v, r.X, r.Y, r.sw, r.sh); ctx.globalAlpha = 1; }   // the bridge itself, moving (alpha video)
       else motion(ctx, e, r, Math.min(1, p) * Math.min(1, fade));
     } else if (trUsed[m] && tm && te && ready(te)) {   // hold the transition end frame (never flash the old damaged clip)
@@ -4530,7 +4531,7 @@ window.ArenaClips = (function () {
     fetch(root + 'motion/clips3.json?v=8').then(function (r) { return r.json(); }).then(function (m) {
       var after = function () { meta = m; var ks = Object.keys(meta); if (wm) for (var wk in wm) if (!meta[wk] && !wm[wk].env && !wm[wk].torch && !wm[wk].gate) ks.push(wk); ks.sort(function (a, b) { return (/^bridge_/.test(a) ? 0 : 1) - (/^bridge_/.test(b) ? 0 : 1); }); for (var i = 0; i < ks.length; i++) { var q = ks[i], m0 = meta[q] || (wm && wm[q]); if (!m0 || m0.env || m0.torch || m0.gate) continue; var w = wm && wm[q]; if (/\|healthy$/.test(q)) { p1.push(w ? 'w:' + q : q); vidFor(q, false, !!w); } else pre.push({ k: q, tr: false, warp: !!w }); } };
       if (CAN_ALPHA) fetch(root + 'warp/clips4.json?v=41').then(function (r) { return r.json(); }).then(function (v) { wm = v; }).catch(function () { wm = null; }).then(after); else after();
-      if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=16').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|trh?$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
+      if (CAN_ALPHA) fetch(root + 'video/clips2.json?v=17').then(function (r) { return r.json(); }).then(function (v) { trm = {}; for (var q in v) if (/\|trh?$/.test(q)) { trm[q] = v[q]; pre.push({ k: q, tr: true }); } }).catch(function () { trm = null; });
     }).catch(function () { meta = null; ON = false; });
   }
   return { ripplePosts: function (m, st) { var mm = wm && wm[m + '|' + (st === 'collapsed_all' ? 'collapsed' : st)]; return mm && mm.rip ? { rx: mm.rx, ry: mm.ry, pts: mm.rip } : null; }, gateClose: function () { if (!gateT) gateT = nowS(); }, gatePre: function () { gatePreOn = true; }, init: init, draw: draw, covers: covers, replaces: replaces, bridgeFrame: bridgeFrame, adjFor: adjFor, adjPlace: adjPlace, progress: progress, isOff: function () { return off || !ON; }, tier: function () { return tier; },
@@ -12739,7 +12740,7 @@ telemetryInit();
       }
       return { init, tick, drawNow, active: () => started, event: () => (ev ? ev.type : null), rain: () => rainOn, force: type => { if (type === 'rain') { force = 'rain'; } else { ev = null; startEvent(type); } }, clearForce: () => { force = null; } };
     })();
-    const BUILD_ID = '1204-0032';
+    const BUILD_ID = '1205-1248';
     // --- SOAK TEST (?soak=1&god=1, Matin 2026-11-28: "fps is the one important thing, develop a tool before I test") ---
     // One link = a 125 s autopilot: walks and dashes, dismisses level-up cards, jumps the clock for a horde, teleports to every island / bridge / pit / swamp region (so every world clip loads and draws),
     // collapses each piece (damaged -> fall = the transition clips) and records EVERY display frame. At the end an on-screen verdict (PASS / WARN / FAIL) and a downloaded soak-*.json.
